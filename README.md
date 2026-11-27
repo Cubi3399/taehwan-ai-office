@@ -38,7 +38,7 @@
 | --- | --- | --- |
 | OpenAI (ChatGPT) | GPT | `gpt-4o-mini` |
 | Anthropic (Claude) | 클로드 | `claude-sonnet-4-5` |
-| Google Gemini | 제미나이 | `gemini-2.0-flash` |
+| Google Gemini | 제미나이 | `gemini-3.8-flash` |
 | OpenRouter (무료) | GPT | `deepseek/deepseek-chat-v3-0324:free` |
 
 - 키는 이 브라우저의 `localStorage`에만 저장되고, 메시지를 보낼 때 해당 제공자에게만 전송됩니다.

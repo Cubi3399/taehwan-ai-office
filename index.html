@@ -492,7 +492,7 @@ button{font-family:inherit}
       <div class="prov" id="prov-gemini">
         <div class="prov-head"><span class="prov-dot"></span><b>Google Gemini</b><span class="prov-bot">→ 제미나이 봇</span></div>
         <input class="pk" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
-        <input class="pm" type="text" placeholder="gemini-2.0-flash" autocomplete="off" spellcheck="false">
+        <input class="pm" type="text" placeholder="gemini-3.8-flash" autocomplete="off" spellcheck="false">
       </div>
       <div class="prov" id="prov-openrouter">
         <div class="prov-head"><span class="prov-dot"></span><b>OpenRouter · 무료 모델</b><span class="prov-bot">→ GPT 봇</span></div>
@@ -850,10 +850,12 @@ function localReply(text){
 const PROV = {
   openai:     { id:'openai',     bot:'gpt',    name:'OpenAI',     defModel:'gpt-4o-mini' },
   anthropic:  { id:'anthropic',  bot:'claude', name:'Anthropic',  defModel:'claude-sonnet-4-5' },
-  gemini:     { id:'gemini',     bot:'muse',   name:'Google Gemini', defModel:'gemini-2.0-flash' },
+  gemini:     { id:'gemini',     bot:'muse',   name:'Google Gemini', defModel:'gemini-3.8-flash' },
   openrouter: { id:'openrouter', bot:'gpt',    name:'OpenRouter', defModel:'deepseek/deepseek-chat-v3-0324:free' }
 };
 const PROV_IDS = ['openai','anthropic','gemini','openrouter'];
+/* 종료된 모델명은 앱을 열 때 새 모델로 자동 교체 (gemini-2.0-flash는 2026-06-01 종료) */
+const LEGACY_MODELS = { gemini: { 'gemini-2.0-flash': 'gemini-3.8-flash' } };
 function blankCfg(){
   return { responder:'auto', openai:{key:'',model:''}, anthropic:{key:'',model:''}, gemini:{key:'',model:''}, openrouter:{key:'',model:''} };
 }
@@ -864,6 +866,17 @@ function aiCfg(){
   PROV_IDS.forEach(id=>{ if(c[id]) out[id] = { key:c[id].key || '', model:c[id].model || '' }; });
   if(!PROV_IDS.some(id=>out[id].key) && c.key && c.provider && PROV_IDS.indexOf(c.provider) >= 0){
     out[c.provider] = { key:c.key, model:c.model || '' };
+  }
+  let migrated = false;
+  PROV_IDS.forEach(id=>{
+    const map = LEGACY_MODELS[id];
+    if(map && map[out[id].model]){ out[id].model = map[out[id].model]; migrated = true; }
+  });
+  if(migrated){
+    const next = blankCfg();
+    next.responder = out.responder;
+    PROV_IDS.forEach(id=>{ next[id] = { key: out[id].key, model: out[id].model }; });
+    store.set(K.ai, next);
   }
   return out;
 }
