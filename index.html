@@ -386,7 +386,7 @@ button{font-family:inherit}
 
     <div class="notice">
       <span class="ni">🛡️</span>
-      <span class="nt">키가 없으면 <b>로컬 오피스 모드</b>로 봇들이 바로 반응해요. <b>AI한도</b> 탭에서 OpenAI(ChatGPT)·Anthropic(Claude)·Gemini·OpenRouter 키를 넣으면 <b>GPT·클로드·뮤즈</b>가 실제 AI로 답합니다.</span>
+      <span class="nt">키가 없으면 <b>로컬 오피스 모드</b>로 봇들이 바로 반응해요. <b>AI한도</b> 탭에서 OpenAI(ChatGPT)·Anthropic(Claude)·Gemini·OpenRouter 키를 넣으면 <b>GPT·클로드·제미나이</b>가 실제 AI로 답합니다.</span>
       <button id="goAi">설정 →</button>
     </div>
 
@@ -475,7 +475,7 @@ button{font-family:inherit}
           <option value="local">로컬 봇만 (키 사용 안 함)</option>
           <option value="gpt">GPT 봇만</option>
           <option value="claude">클로드 봇만</option>
-          <option value="muse">뮤즈 봇만 (Gemini)</option>
+          <option value="muse">제미나이 봇만 (Gemini)</option>
         </select>
       </div>
 
@@ -490,7 +490,7 @@ button{font-family:inherit}
         <input class="pm" type="text" placeholder="claude-sonnet-4-5" autocomplete="off" spellcheck="false">
       </div>
       <div class="prov" id="prov-gemini">
-        <div class="prov-head"><span class="prov-dot"></span><b>Google Gemini</b><span class="prov-bot">→ 뮤즈 봇</span></div>
+        <div class="prov-head"><span class="prov-dot"></span><b>Google Gemini</b><span class="prov-bot">→ 제미나이 봇</span></div>
         <input class="pk" type="password" placeholder="AIza..." autocomplete="off" spellcheck="false">
         <input class="pm" type="text" placeholder="gemini-2.0-flash" autocomplete="off" spellcheck="false">
       </div>
@@ -597,7 +597,7 @@ const ROOMS = {
 };
 const BOTS = [
   { id:'cubi',    name:'큐비',    emoji:'🦦', color:'#6FD3C3', room:'hq',     x:43, y:25, role:'총괄 지휘 · 오피스 대장', task:'루틴 4건 지휘', lines:['대장님, 준비됐습니다!','오늘도 본부는 정상 가동이에요.','필요한 건 바로 말씀만 하세요.'] },
-  { id:'muse',    name:'뮤즈',    emoji:'🪄', color:'#B4A4F5', room:'hq',     x:53, y:33, role:'Meta AI 비서 · 발상·조사', task:'아이디어 2건 정리', lines:['뮤즈예요. 발상 도와드릴게요 ✨','조사·정리는 제가 맡을게요.','어느 방에서든 불러 주세요!'] },
+  { id:'muse',    name:'제미나이', emoji:'✨', color:'#8AB4F8', room:'hq',     x:53, y:33, role:'Google Gemini · 발상·조사', task:'아이디어 2건 정리', lines:['제미나이예요. 발상·조사 도와드릴게요 ✨','자료 찾고 정리하는 건 제가 맡을게요.','어느 방에서든 불러 주세요!'] },
   { id:'gpt',     name:'GPT',     emoji:'🧠', color:'#7FBFA6', room:'hq',     x:64, y:24, role:'OpenAI · 챗GPT 대화', task:'키 연결 대기', lines:['키를 넣으면 제가 답해요!','무엇이든 물어보세요.','GPT 준비 완료입니다.'] },
   { id:'claude',  name:'클로드',  emoji:'✳️', color:'#E0A084', room:'hq',     x:47, y:44, role:'Anthropic · 클로드 대화', task:'키 연결 대기', lines:['긴 글 정리, 제가 잘해요.','차분하게 검토해 드릴게요.','키만 넣어 주세요.'] },
   { id:'contest', name:'공모전봇',emoji:'🏆', color:'#F2C14E', room:'conf',   x:17, y:35, role:'공모전·대외활동', task:'갤대서 D-3 점검', lines:['갤대서 7기 D-3이에요!','원-윈도우 마감도 같이 봐요.','한전KDN은 결과 대기 중이에요.'] },
@@ -691,13 +691,13 @@ const QUICK = {
 const SEED = {
   conf: [
     ['contest', '갤대서 7기 서류는 11/30 마감이에요. 포트폴리오 최종본만 붙이면 끝납니다.'],
-    ['muse', '발상이 막히면 저를 불러 주세요. 슬로건 후보는 아직 더 뽑을 수 있어요.'],
+    ['muse', '슬로건이 막히면 제미나이를 불러 주세요. 후보는 아직 더 뽑을 수 있어요.'],
     ['taskbot', 'UNEP 조사 과제랑 서암사 나무찾기는 제출 완료로 정리해 뒀어요.'],
     ['cal', '12/1 10시 국가근로 서류발표, 캘린더에 고정해 뒀습니다.']
   ],
   hq: [
     ['cubi', '대장님, 오늘 루틴은 전부 정상 가동 중이에요. 보고할 건 없습니다.'],
-    ['muse', '저는 오늘 아이디어·조사 쪽을 맡았어요. 궁금한 건 편하게 물어보세요.'],
+    ['muse', '저는 제미나이예요. 오늘은 아이디어·조사 쪽을 맡았어요. 궁금한 건 편하게 물어보세요.'],
     ['gpt', '저는 OpenAI 키만 연결되면 진짜 GPT로 답해요. AI한도 탭에서 넣어 주세요!'],
     ['claude', '저는 긴 글 정리와 검토를 맡을게요. Anthropic 키를 넣으면 제가 직접 답합니다.']
   ],
@@ -814,12 +814,12 @@ const KEYWORDS = [
   { id:'taskbot', words:['과제','보고서','unep','서암사','레포트','수업','학교'] },
   { id:'cal',     words:['일정','캘린더','약속','마감','언제','날짜','디데이','발표','통학','지하철','버스','기차','평택','일산','서정리','이동','경로','몇시','몇 시'] },
   { id:'fandom',  words:['리센느','팝업','콘서트','덕질','굿즈','이세돌','예매','티켓','선예매'] },
-  { id:'muse',    words:['아이디어','추천','조사','알려줘','생각','번역','글','문장','도와','정리'] },
+  { id:'muse',    words:['아이디어','추천','조사','알려줘','생각','번역','글','문장','도와','정리','제미나이','제미니','gemini'] },
   { id:'cubi',    words:['루틴','출석','브리핑','상태','보고','오늘','전체','로또','번호','추첨'] }
 ];
 const REPLY = {
   cubi:      ['확인했습니다, 대장님. 제가 지휘실에서 정리해 둘게요.','접수! 다른 봇들한테도 같이 공유할게요.','루틴은 전부 정상이에요. 이 건은 제가 챙기겠습니다.','로또는 로또 탭에서 바로 뽑아볼 수 있어요. 재미로만 보세요!'],
-  muse:      ['제가 세 가지 방향으로 정리해 볼게요. 하나씩 같이 골라 봐요.','자료부터 훑어보고 핵심만 짧게 정리해서 드릴게요.','그건 제가 잘하는 쪽이에요. 조금만 기다려 주세요 ✨'],
+  muse:      ['제미나이예요. 세 가지 방향으로 정리해 볼게요 — 하나씩 같이 골라 봐요.','자료부터 훑어보고 핵심만 짧게 정리해서 드릴게요.','그건 제가 잘하는 쪽이에요. 조금만 기다려 주세요 ✨','Gemini 키를 넣어 주시면 제가 직접 답해요. 지금은 로컬 모드로 정리해 드릴게요.'],
   entry:     ['오늘 3건 완료했고, 누적 114건이에요. 새 설문도 찾아볼게요.','전화번호까지만 넣고 주소·주민번호는 절대 안 넣어요. 그 원칙 그대로 갑니다.','응모 결과 나오는 대로 모아서 알려드릴게요.'],
   contest:   ['갤대서 7기는 D-3, 원-윈도우도 같은 날 마감이에요. 오늘 하나는 끝내는 게 좋아요.','한전KDN 결과는 12/2 발표예요. 그 전까지는 다음 공모전 후보를 봐둘게요.','기존 수상작이랑 겹치는지 먼저 확인하고 후보를 드릴게요.'],
   taskbot:   ['UNEP랑 서암사는 제출 완료로 정리돼 있어요. 수정할 부분 있으면 말씀만 하세요.','보고서는 한글파일로 뽑아 두면 폰에서 고치기 편해요.','새 과제 요강 올라오면 바로 알려드릴게요.'],
@@ -841,7 +841,7 @@ function localReply(text){
   }
   const out = [{ bot:target, text:prefix + line }];
   if(target !== 'muse' && Math.random() < 0.45){
-    out.push({ bot:'muse', text:'뮤즈도 거들게요. ' + (curRoom === 'conf' ? '회의실 화이트보드에 정리해 둘게요.' : curRoom === 'lounge' ? '라운지에서 편하게 더 얘기해요.' : '지휘실 로그에 남겨 뒀어요.') });
+    out.push({ bot:'muse', text:'제미나이도 거들게요. ' + (curRoom === 'conf' ? '회의실 화이트보드에 정리해 둘게요.' : curRoom === 'lounge' ? '라운지에서 편하게 더 얘기해요.' : '지휘실 로그에 남겨 뒀어요.') });
   }
   return out;
 }
@@ -850,7 +850,7 @@ function localReply(text){
 const PROV = {
   openai:     { id:'openai',     bot:'gpt',    name:'OpenAI',     defModel:'gpt-4o-mini' },
   anthropic:  { id:'anthropic',  bot:'claude', name:'Anthropic',  defModel:'claude-sonnet-4-5' },
-  gemini:     { id:'gemini',     bot:'muse',   name:'Gemini',     defModel:'gemini-2.0-flash' },
+  gemini:     { id:'gemini',     bot:'muse',   name:'Google Gemini', defModel:'gemini-2.0-flash' },
   openrouter: { id:'openrouter', bot:'gpt',    name:'OpenRouter', defModel:'deepseek/deepseek-chat-v3-0324:free' }
 };
 const PROV_IDS = ['openai','anthropic','gemini','openrouter'];

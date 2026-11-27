@@ -38,11 +38,11 @@
 | --- | --- | --- |
 | OpenAI (ChatGPT) | GPT | `gpt-4o-mini` |
 | Anthropic (Claude) | 클로드 | `claude-sonnet-4-5` |
-| Google Gemini | 뮤즈 | `gemini-2.0-flash` |
+| Google Gemini | 제미나이 | `gemini-2.0-flash` |
 | OpenRouter (무료) | GPT | `deepseek/deepseek-chat-v3-0324:free` |
 
 - 키는 이 브라우저의 `localStorage`에만 저장되고, 메시지를 보낼 때 해당 제공자에게만 전송됩니다.
-- 응답 방식은 **자동**(연결된 AI 모두) / 로컬만 / GPT만 / 클로드만 / 뮤즈만 중에서 고를 수 있습니다.
+- 응답 방식은 **자동**(연결된 AI 모두) / 로컬만 / GPT만 / 클로드만 / 제미나이만 중에서 고를 수 있습니다.
 - 연결에 실패하면 자동으로 로컬 봇이 답하고, 실패 이유는 토스트로 알려 줍니다.
 - **연결 테스트** 버튼으로 저장한 키가 실제로 동작하는지 한 번에 확인할 수 있습니다.
 
