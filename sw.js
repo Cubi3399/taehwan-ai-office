@@ -1,9 +1,17 @@
 /* 태환 AI 오피스 service worker */
-const CACHE = 'tae-office-v2';
-const ASSETS = ['./index.html', './manifest.json', './icon-192.png', './icon-512.png'];
+const CACHE = 'tae-office-v3';
+const ASSETS = ['./manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e=>{
-  e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS)).then(()=>self.skipWaiting()).catch(()=>self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      /* 캐시·HTTP 캐시에 남은 옛 index.html을 물려받지 않도록 새로 받아 둔다 */
+      .then(c=>Promise.all(
+        ['./index.html'].concat(ASSETS).map(u=>c.add(new Request(u, { cache:'no-cache' })).catch(()=>{}))
+      ))
+      .then(()=>self.skipWaiting())
+      .catch(()=>self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e=>{
@@ -26,10 +34,10 @@ self.addEventListener('fetch', e=>{
   const url = new URL(req.url);
   if(url.origin !== location.origin) return;
 
-  /* HTML·네비게이션: network-first — 온라인이면 최신본을 받아 캐시를 갱신하고, 오프라인이면 캐시 */
+  /* HTML·네비게이션: network-first — 온라인이면 최신본을 확인해 캐시를 갱신하고, 오프라인이면 캐시 */
   if(isHtmlRequest(req, url)){
     e.respondWith(
-      fetch(req).then(res=>{
+      fetch(req, { cache:'no-cache' }).then(res=>{
         if(res && res.status === 200){
           const copy = res.clone();
           caches.open(CACHE).then(c=>{
