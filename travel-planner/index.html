@@ -1,0 +1,900 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>날씨 연동 여행 일정·짐 플래너</title>
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+    <style>
+      :root {
+        --bg: #f4f7f5;
+        --surface: #ffffff;
+        --surface-2: #eef3f0;
+        --ink: #17251f;
+        --ink-2: #4c5d55;
+        --ink-3: #71837a;
+        --line: #dce5df;
+        --accent: #0e7a5f;
+        --accent-ink: #ffffff;
+        --accent-soft: #e0f0ea;
+        --sun: #d98a06;
+        --sun-soft: #fdf0d5;
+        --rain: #2569a8;
+        --rain-soft: #e1edf7;
+        --warn: #b3541e;
+        --warn-soft: #faeadd;
+        --radius: 14px;
+        --shadow: 0 1px 2px rgba(23, 37, 31, .05), 0 8px 24px -12px rgba(23, 37, 31, .18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #101613;
+          --surface: #1a221e;
+          --surface-2: #222c27;
+          --ink: #e8f0ec;
+          --ink-2: #b3c2ba;
+          --ink-3: #84978c;
+          --line: #2e3a34;
+          --accent: #2fae8b;
+          --accent-ink: #0b1512;
+          --accent-soft: #17382e;
+          --sun: #f0b64a;
+          --sun-soft: #3a2f14;
+          --rain: #7db8e8;
+          --rain-soft: #1d3049;
+          --warn: #eda26a;
+          --warn-soft: #40291a;
+          --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px -12px rgba(0,0,0,.5);
+        }
+      }
+      * { box-sizing: border-box; }
+      html { -webkit-text-size-adjust: 100%; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Pretendard Variable", Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+        line-height: 1.55;
+        font-size: 16px;
+      }
+      button, input, select { font: inherit; color: inherit; }
+      button, [role="button"], select, input:not([type="checkbox"]) { min-height: 2.75rem; }
+      .wrap { max-width: 680px; margin: 0 auto; padding: 20px 16px 56px; }
+
+      /* ---------- Hero ---------- */
+      .hero { padding: 10px 2px 18px; }
+      .hero h1 { font-size: 1.65rem; line-height: 1.25; margin: 0 0 8px; letter-spacing: -0.02em; font-weight: 800; }
+      .hero .tagline { margin: 0; font-size: 1.02rem; font-weight: 700; color: var(--accent); }
+      .hero .sub { margin: 6px 0 0; color: var(--ink-2); font-size: .93rem; }
+
+      /* ---------- Form card ---------- */
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+        padding: 18px;
+      }
+      .field { margin-bottom: 16px; }
+      .field:last-child { margin-bottom: 0; }
+      label.lbl { display: block; font-weight: 700; font-size: .9rem; margin-bottom: 6px; }
+      .hint { font-size: .8rem; color: var(--ink-3); margin-top: 5px; }
+      input[type="text"], input[type="date"], select {
+        width: 100%;
+        padding: 10px 12px;
+        border: 1.5px solid var(--line);
+        border-radius: 10px;
+        background: var(--surface);
+        outline: none;
+      }
+      input[type="text"]:focus, input[type="date"]:focus, select:focus { border-color: var(--accent); }
+      .dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .dates > div { min-width: 0; }
+      input[type="date"] { min-width: 0; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .chip {
+        min-height: 2.25rem;
+        padding: 4px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--surface-2);
+        cursor: pointer;
+        font-size: .88rem;
+        font-weight: 600;
+      }
+      .chip:hover { border-color: var(--accent); color: var(--accent); }
+      .suggest { position: relative; }
+      .suggest-list {
+        position: absolute; left: 0; right: 0; top: calc(100% + 4px);
+        background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+        box-shadow: var(--shadow); z-index: 20; overflow: hidden;
+        display: none;
+      }
+      .suggest-list.open { display: block; }
+      .suggest-item {
+        display: block; width: 100%; text-align: left; border: 0; background: none;
+        padding: 11px 12px; cursor: pointer; min-height: 2.75rem;
+        border-bottom: 1px solid var(--line);
+      }
+      .suggest-item:last-child { border-bottom: 0; }
+      .suggest-item:hover, .suggest-item:focus { background: var(--surface-2); }
+      .suggest-item .nm { font-weight: 700; }
+      .suggest-item .meta { color: var(--ink-3); font-size: .82rem; }
+      .selected-place {
+        display: none; margin-top: 8px; font-size: .88rem; font-weight: 600;
+        color: var(--accent); background: var(--accent-soft);
+        padding: 8px 12px; border-radius: 8px;
+      }
+      .selected-place.show { display: block; }
+      .themes { display: flex; flex-wrap: wrap; gap: 8px; }
+      .theme-btn {
+        min-height: 2.5rem; padding: 6px 16px; border-radius: 999px; cursor: pointer;
+        border: 1.5px solid var(--line); background: var(--surface); font-weight: 600; font-size: .92rem;
+      }
+      .theme-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+      .go-btn {
+        width: 100%; border: 0; border-radius: 12px; cursor: pointer;
+        background: var(--accent); color: var(--accent-ink);
+        font-size: 1.05rem; font-weight: 800; padding: 13px;
+        min-height: 3.25rem;
+      }
+      .go-btn:disabled { opacity: .55; cursor: wait; }
+      .form-error {
+        display: none; margin-top: 12px; padding: 10px 12px; border-radius: 8px;
+        background: var(--warn-soft); color: var(--warn); font-size: .9rem; font-weight: 600;
+      }
+      .form-error.show { display: block; }
+
+      /* ---------- Results ---------- */
+      #results { margin-top: 22px; display: none; }
+      #results.show { display: block; }
+      .result-head { margin-bottom: 12px; }
+      .result-head h2 { margin: 0 0 4px; font-size: 1.3rem; letter-spacing: -0.01em; }
+      .result-head p { margin: 0; color: var(--ink-2); font-size: .9rem; }
+      .overview {
+        display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 16px;
+      }
+      .ov-pill {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+        padding: 6px 13px; font-size: .86rem; font-weight: 600;
+      }
+      .ov-pill b { color: var(--accent); }
+      .day-card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+        box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px;
+      }
+      .day-top { display: flex; align-items: flex-start; gap: 12px; }
+      .day-ico {
+        flex: 0 0 auto; width: 52px; height: 52px; border-radius: 12px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .day-ico.sunny { background: var(--sun-soft); color: var(--sun); }
+      .day-ico.wet { background: var(--rain-soft); color: var(--rain); }
+      .day-ico.neutral { background: var(--surface-2); color: var(--ink-2); }
+      .day-ico svg { width: 30px; height: 30px; }
+      .day-main { flex: 1 1 auto; min-width: 0; }
+      .day-date { font-weight: 800; font-size: 1.02rem; }
+      .day-cond { color: var(--ink-2); font-size: .9rem; }
+      .day-temps { font-weight: 700; white-space: nowrap; text-align: right; }
+      .day-temps .lo { color: var(--rain); }
+      .day-temps .hi { color: var(--warn); }
+      .day-stats { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; font-size: .85rem; color: var(--ink-2); }
+      .plan-badge {
+        display: inline-block; margin-top: 12px; padding: 4px 11px; border-radius: 999px;
+        font-size: .82rem; font-weight: 800;
+      }
+      .plan-badge.out { background: var(--sun-soft); color: var(--sun); }
+      .plan-badge.in { background: var(--rain-soft); color: var(--rain); }
+      .plan-badge.mix { background: var(--accent-soft); color: var(--accent); }
+      .day-acts { margin: 10px 0 0; padding: 0; list-style: none; }
+      .day-acts li { padding: 7px 0 7px 22px; position: relative; font-size: .95rem; border-top: 1px dashed var(--line); }
+      .day-acts li::before {
+        content: ""; position: absolute; left: 4px; top: 15px; width: 7px; height: 7px;
+        border-radius: 50%; background: var(--accent);
+      }
+      .day-acts .slot { font-weight: 700; color: var(--ink-2); font-size: .82rem; margin-right: 6px; }
+      .day-tip { margin-top: 10px; font-size: .87rem; color: var(--ink-2); background: var(--surface-2); border-radius: 8px; padding: 9px 11px; }
+
+      /* ---------- Packing ---------- */
+      .pack-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 22px 0 4px; }
+      .pack-head h2 { margin: 0; font-size: 1.3rem; }
+      .pack-count { font-size: .9rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+      .pack-progress { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; margin: 8px 0 14px; border: 1px solid var(--line); }
+      .pack-progress > div { height: 100%; background: var(--accent); width: 0%; transition: width .25s ease; }
+      .pack-group { margin-bottom: 14px; }
+      .pack-group h3 { margin: 0 0 8px; font-size: .95rem; color: var(--ink-2); }
+      .pack-list { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+      .pack-item { border-bottom: 1px solid var(--line); }
+      .pack-item:last-child { border-bottom: 0; }
+      .pack-item label {
+        display: flex; align-items: center; gap: 11px; padding: 11px 14px;
+        cursor: pointer; min-height: 3rem;
+      }
+      .pack-item input[type="checkbox"] { width: 21px; height: 21px; accent-color: var(--accent); flex: 0 0 auto; margin: 0; }
+      .pack-item .why { display: block; font-size: .8rem; color: var(--ink-3); }
+      .pack-item input:checked ~ .txt { color: var(--ink-3); text-decoration: line-through; }
+      .pack-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+      .ghost-btn {
+        border: 1.5px solid var(--line); background: var(--surface); border-radius: 10px;
+        padding: 9px 16px; cursor: pointer; font-weight: 700; font-size: .92rem; min-height: 2.75rem;
+      }
+      .ghost-btn:hover { border-color: var(--accent); color: var(--accent); }
+      .copy-note { font-size: .85rem; color: var(--accent); font-weight: 600; align-self: center; }
+      .src-note { margin-top: 18px; font-size: .8rem; color: var(--ink-3); }
+      .src-note a { color: var(--accent); }
+      /* ---------- Mock banner & editable plan ---------- */
+      .mock-banner {
+        display: none; margin-bottom: 14px; padding: 13px 15px; border-radius: var(--radius);
+        background: var(--warn-soft); color: var(--warn);
+        border: 1.5px solid var(--warn); font-weight: 800; font-size: 1rem; line-height: 1.5;
+      }
+      .mock-banner.show { display: block; }
+      .mock-banner .sub2 { display: block; font-weight: 600; font-size: .86rem; margin-top: 3px; }
+      .mock-tag {
+        display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+        background: var(--warn-soft); color: var(--warn); font-size: .75rem; font-weight: 800; vertical-align: middle;
+      }
+      .day-acts li { display: flex; align-items: center; gap: 8px; }
+      .day-acts li::before { top: 50%; margin-top: -4px; }
+      .day-acts .slot { flex: 0 0 auto; margin-right: 0; }
+      .day-acts .act-input {
+        flex: 1 1 auto; min-width: 0; min-height: 2.5rem; border: 0; background: transparent;
+        padding: 4px 6px; border-radius: 6px; font-size: .95rem; width: auto;
+      }
+      .day-acts .act-input:focus { background: var(--surface-2); outline: 1.5px solid var(--accent); }
+      .act-del {
+        flex: 0 0 auto; border: 0; background: none; cursor: pointer; color: var(--ink-3);
+        font-size: 1.1rem; line-height: 1; padding: 6px; min-height: 2.25rem; width: 2.25rem; border-radius: 6px;
+      }
+      .act-del:hover { color: var(--warn); }
+      .add-act {
+        margin-top: 8px; border: 1.5px dashed var(--line); background: none; border-radius: 8px;
+        padding: 7px 12px; cursor: pointer; font-size: .85rem; font-weight: 700; color: var(--ink-2); min-height: 2.5rem;
+      }
+      .add-act:hover { border-color: var(--accent); color: var(--accent); }
+      .save-note { font-size: .82rem; color: var(--ink-3); margin: 8px 0 0; }
+
+      .loading { display: none; text-align: center; padding: 26px 0 6px; color: var(--ink-2); font-weight: 600; }
+      .loading.show { display: block; }
+      .spin {
+        width: 30px; height: 30px; margin: 0 auto 10px; border-radius: 50%;
+        border: 3px solid var(--line); border-top-color: var(--accent);
+        animation: sp 0.8s linear infinite;
+      }
+      @keyframes sp { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) {
+        .spin { animation: none; }
+        .pack-progress > div { transition: none; }
+      }
+      @media (max-width: 480px) {
+        .dates { grid-template-columns: 1fr; }
+      }
+      @media (max-width: 420px) {
+        .wrap { padding: 14px 12px 48px; }
+        .hero h1 { font-size: 1.45rem; }
+        .card { padding: 15px; }
+        .day-temps { font-size: .95rem; }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <header class="hero">
+        <h1>날씨 연동 여행 일정·짐 플래너</h1>
+        <p class="tagline">특장점 — 예보를 먼저 보고 짜는 여행: 비 오는 날은 실내, 맑은 날은 실외로 일정과 짐이 자동으로 갈립니다.</p>
+        <p class="sub">도시와 날짜만 넣으면 Open-Meteo 실제 예보(무료·키 불필요)를 불러와 날짜별 추천 일정과 날씨 맞춤 짐 체크리스트를 만들어 드립니다. 로그인 없이 바로 사용하세요.</p>
+      </header>
+
+      <form class="card" id="planner-form" novalidate>
+        <div class="field">
+          <label class="lbl" for="city-input">여행 도시</label>
+          <div class="suggest">
+            <input type="text" id="city-input" placeholder="예: 제주, 부산, 도쿄, 파리" autocomplete="off" />
+            <div class="suggest-list" id="suggest-list" role="listbox" aria-label="도시 검색 결과"></div>
+          </div>
+          <div class="selected-place" id="selected-place"></div>
+          <div class="chips" aria-label="인기 도시 바로 선택">
+            <button type="button" class="chip" data-city="제주" data-q="Jeju">제주</button>
+            <button type="button" class="chip" data-city="부산" data-q="Busan">부산</button>
+            <button type="button" class="chip" data-city="서울" data-q="Seoul">서울</button>
+            <button type="button" class="chip" data-city="강릉" data-q="Gangneung">강릉</button>
+            <button type="button" class="chip" data-city="도쿄" data-q="Tokyo">도쿄</button>
+            <button type="button" class="chip" data-city="오사카" data-q="Osaka">오사카</button>
+            <button type="button" class="chip" data-city="방콕" data-q="Bangkok">방콕</button>
+            <button type="button" class="chip" data-city="다낭" data-q="Da Nang">다낭</button>
+          </div>
+          <p class="hint">도시 이름을 입력하면 검색 결과가 뜹니다. 목록에서 여행지를 골라 주세요.</p>
+        </div>
+
+        <div class="field">
+          <span class="lbl" id="dates-lbl">여행 날짜</span>
+          <div class="dates" role="group" aria-labelledby="dates-lbl">
+            <div>
+              <label class="hint" for="start-date" style="display:block;margin:0 0 4px;">출발일</label>
+              <input type="date" id="start-date" />
+            </div>
+            <div>
+              <label class="hint" for="end-date" style="display:block;margin:0 0 4px;">종료일</label>
+              <input type="date" id="end-date" />
+            </div>
+          </div>
+          <p class="hint">날씨 예보는 오늘부터 최대 16일 앞까지 제공됩니다. 범위를 벗어난 날짜는 "모의/참고 데이터예요" 배너와 함께 모의 데이터로 표시됩니다.</p>
+        </div>
+
+        <div class="field">
+          <span class="lbl" id="theme-lbl">여행 테마</span>
+          <div class="themes" role="group" aria-labelledby="theme-lbl">
+            <button type="button" class="theme-btn" data-theme="sightseeing" aria-pressed="true">관광</button>
+            <button type="button" class="theme-btn" data-theme="food" aria-pressed="false">맛집</button>
+            <button type="button" class="theme-btn" data-theme="rest" aria-pressed="false">휴식</button>
+            <button type="button" class="theme-btn" data-theme="activity" aria-pressed="false">액티비티</button>
+          </div>
+        </div>
+
+        <button type="submit" class="go-btn" id="go-btn">예보 불러와서 일정·짐 짜기</button>
+        <div class="form-error" id="form-error" role="alert"></div>
+      </form>
+
+      <div class="loading" id="loading"><div class="spin"></div>실시간 예보를 불러오는 중입니다…</div>
+
+      <section id="results" aria-live="polite">
+        <div class="mock-banner" id="mock-banner" role="alert">
+          모의/참고 데이터예요
+          <span class="sub2" id="mock-banner-sub"></span>
+        </div>
+        <div class="result-head">
+          <h2 id="result-title"></h2>
+          <p id="result-meta"></p>
+        </div>
+        <div class="overview" id="overview"></div>
+        <div id="day-list"></div>
+
+        <div class="pack-head">
+          <h2>날씨 맞춤 짐 체크리스트</h2>
+          <span class="pack-count" id="pack-count"></span>
+        </div>
+        <div class="pack-progress" aria-hidden="true"><div id="pack-bar"></div></div>
+        <div id="pack-list"></div>
+        <div class="pack-actions">
+          <button type="button" class="ghost-btn" id="copy-btn">체크리스트 복사하기</button>
+          <span class="copy-note" id="copy-note"></span>
+        </div>
+        <p class="save-note">체크한 짐과 직접 수정·추가한 일정은 이 기기에 자동 저장됩니다.</p>
+        <p class="src-note" id="src-note"></p>
+      </section>
+    </main>
+
+    <script>
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+
+      /* ---------- 날짜 기본값: 오늘 ~ 모레 ---------- */
+      function toISODate(d) {
+        var y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), dd = String(d.getDate()).padStart(2, "0");
+        return y + "-" + m + "-" + dd;
+      }
+      var today = new Date();
+      var startInput = $("start-date"), endInput = $("end-date");
+      startInput.min = toISODate(today);
+      startInput.value = toISODate(today);
+      var plus2 = new Date(today); plus2.setDate(plus2.getDate() + 2);
+      endInput.value = toISODate(plus2);
+      startInput.addEventListener("change", function () {
+        endInput.min = startInput.value;
+        if (endInput.value < startInput.value) endInput.value = startInput.value;
+      });
+
+      /* ---------- 테마 선택 ---------- */
+      var theme = "sightseeing";
+      document.querySelectorAll(".theme-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          document.querySelectorAll(".theme-btn").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
+          btn.setAttribute("aria-pressed", "true");
+          theme = btn.getAttribute("data-theme");
+        });
+      });
+
+      /* ---------- 도시 검색 (Open-Meteo Geocoding) ---------- */
+      var selectedPlace = null;
+      var cityInput = $("city-input"), suggestList = $("suggest-list"), selectedBox = $("selected-place");
+      var debounceTimer = null, lastQuery = "";
+
+      function placeLabel(p) {
+        var parts = [p.name];
+        if (p.admin1 && p.admin1 !== p.name) parts.push(p.admin1);
+        if (p.country) parts.push(p.country);
+        return parts.join(", ");
+      }
+      function setPlace(p) {
+        selectedPlace = p;
+        cityInput.value = p.name;
+        selectedBox.textContent = "선택됨: " + placeLabel(p);
+        selectedBox.classList.add("show");
+        suggestList.classList.remove("open");
+        suggestList.innerHTML = "";
+      }
+      function clearPlace() {
+        selectedPlace = null;
+        selectedBox.classList.remove("show");
+        selectedBox.textContent = "";
+      }
+      /* Open-Meteo 지오코딩은 한국 도시를 영문명으로만 찾는 경우가 많아 한글 별칭을 영문 검색어로 바꿔서 조회한다 */
+      var CITY_ALIAS = {
+        "제주": "Jeju", "제주시": "Jeju", "서귀포": "Seogwipo", "서울": "Seoul", "부산": "Busan",
+        "인천": "Incheon", "대구": "Daegu", "대전": "Daejeon", "광주": "Gwangju", "울산": "Ulsan",
+        "수원": "Suwon", "강릉": "Gangneung", "속초": "Sokcho", "경주": "Gyeongju", "전주": "Jeonju",
+        "여수": "Yeosu", "순천": "Suncheon", "목포": "Mokpo", "포항": "Pohang", "춘천": "Chuncheon",
+        "청주": "Cheongju", "천안": "Cheonan", "제주특별자치도": "Jeju",
+        "오사카": "Osaka", "교토": "Kyoto", "후쿠오카": "Fukuoka", "삿포로": "Sapporo", "나고야": "Nagoya",
+        "오키나와": "Naha", "방콕": "Bangkok", "치앙마이": "Chiang Mai", "푸켓": "Phuket",
+        "다낭": "Da Nang", "하노이": "Hanoi", "호치민": "Ho Chi Minh City", "나트랑": "Nha Trang",
+        "싱가포르": "Singapore", "타이베이": "Taipei", "홍콩": "Hong Kong", "상하이": "Shanghai",
+        "베이징": "Beijing", "런던": "London", "로마": "Rome", "마드리드": "Madrid",
+        "바르셀로나": "Barcelona", "베를린": "Berlin", "뮌헨": "Munich", "빈": "Vienna",
+        "프라하": "Prague", "부다페스트": "Budapest", "암스테르담": "Amsterdam", "취리히": "Zurich",
+        "뉴욕": "New York", "로스앤젤레스": "Los Angeles", "샌프란시스코": "San Francisco",
+        "하와이": "Honolulu", "시드니": "Sydney", "멜버른": "Melbourne"
+      };
+      function resolveQuery(q) { return CITY_ALIAS[q] || q; }
+      function searchCities(q) {
+        return fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(resolveQuery(q)) + "&count=6&language=ko&format=json")
+          .then(function (r) { if (!r.ok) throw new Error("geo " + r.status); return r.json(); })
+          .then(function (j) { return j.results || []; });
+      }
+      function renderSuggestions(results) {
+        suggestList.innerHTML = "";
+        if (!results.length) { suggestList.classList.remove("open"); return; }
+        results.forEach(function (p) {
+          var b = document.createElement("button");
+          b.type = "button"; b.className = "suggest-item"; b.setAttribute("role", "option");
+          var nm = document.createElement("span"); nm.className = "nm"; nm.textContent = p.name;
+          var meta = document.createElement("span"); meta.className = "meta";
+          meta.textContent = " " + [p.admin1, p.country].filter(Boolean).join(", ");
+          b.appendChild(nm); b.appendChild(meta);
+          b.addEventListener("click", function () { setPlace(p); });
+          suggestList.appendChild(b);
+        });
+        suggestList.classList.add("open");
+      }
+      cityInput.addEventListener("input", function () {
+        var q = cityInput.value.trim();
+        if (selectedPlace && q !== selectedPlace.name) clearPlace();
+        clearTimeout(debounceTimer);
+        if (q.length < 1) { suggestList.classList.remove("open"); return; }
+        debounceTimer = setTimeout(function () {
+          lastQuery = q;
+          searchCities(q).then(function (res) {
+            if (cityInput.value.trim() === lastQuery) renderSuggestions(res);
+          }).catch(function () { suggestList.classList.remove("open"); });
+        }, 280);
+      });
+      document.addEventListener("click", function (e) {
+        if (!e.target.closest(".suggest")) suggestList.classList.remove("open");
+      });
+      /* 인기 도시는 좌표를 내장해 검색 없이 바로 선택된다 (열자마자 빠르게 결과 표시) */
+      var PRESETS = {
+        "제주": { name: "제주", admin1: "제주특별자치도", country: "대한민국", latitude: 33.4996, longitude: 126.5312 },
+        "부산": { name: "부산", admin1: "부산광역시", country: "대한민국", latitude: 35.1796, longitude: 129.0756 },
+        "서울": { name: "서울", admin1: "서울특별시", country: "대한민국", latitude: 37.5665, longitude: 126.978 },
+        "강릉": { name: "강릉", admin1: "강원특별자치도", country: "대한민국", latitude: 37.7519, longitude: 128.8761 },
+        "도쿄": { name: "도쿄", admin1: "도쿄도", country: "일본", latitude: 35.6762, longitude: 139.6503 },
+        "오사카": { name: "오사카", admin1: "오사카부", country: "일본", latitude: 34.6937, longitude: 135.5023 },
+        "방콕": { name: "방콕", admin1: "방콕", country: "태국", latitude: 13.7563, longitude: 100.5018 },
+        "다낭": { name: "다낭", admin1: "다낭", country: "베트남", latitude: 16.0544, longitude: 108.2022 }
+      };
+      document.querySelectorAll(".chip").forEach(function (chip) {
+        chip.addEventListener("click", function () {
+          var preset = PRESETS[chip.getAttribute("data-city")];
+          if (preset) { setPlace(preset); return; }
+          var q = chip.getAttribute("data-q") || chip.getAttribute("data-city");
+          cityInput.value = chip.getAttribute("data-city"); clearPlace();
+          searchCities(q).then(function (res) {
+            if (res.length) setPlace(res[0]); else renderSuggestions(res);
+          }).catch(function () { showError("도시 검색에 실패했습니다. 네트워크를 확인하고 다시 시도해 주세요."); });
+        });
+      });
+
+      /* ---------- 날씨 코드 해석 ---------- */
+      function codeInfo(code) {
+        if (code === 0) return { label: "맑음", kind: "sunny" };
+        if (code === 1) return { label: "대체로 맑음", kind: "sunny" };
+        if (code === 2) return { label: "부분적으로 흐림", kind: "neutral" };
+        if (code === 3) return { label: "흐림", kind: "neutral" };
+        if (code === 45 || code === 48) return { label: "안개", kind: "neutral" };
+        if (code >= 51 && code <= 57) return { label: "이슬비", kind: "wet" };
+        if (code >= 61 && code <= 67) return { label: "비", kind: "wet" };
+        if (code >= 71 && code <= 77) return { label: "눈", kind: "wet" };
+        if (code === 80 || code === 81 || code === 82) return { label: "소나기", kind: "wet" };
+        if (code === 85 || code === 86) return { label: "눈 소나기", kind: "wet" };
+        if (code >= 95) return { label: "천둥번개", kind: "wet" };
+        return { label: "날씨 정보", kind: "neutral" };
+      }
+      var ICONS = {
+        sunny: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5 5l1.7 1.7M17.3 17.3L19 19M19 5l-1.7 1.7M6.7 17.3L5 19"/></svg>',
+        neutral: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 18.5a4.5 4.5 0 0 0 .4-8.97 6 6 0 0 0-11.6 1.2A4 4 0 0 0 7 18.5h10.5z"/></svg>',
+        wet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 14.5a4.5 4.5 0 0 0 .4-8.97 6 6 0 0 0-11.6 1.2A4 4 0 0 0 7 14.5h10.5z"/><path d="M8.5 17.5l-1 2.5M12.5 17.5l-1 2.5M16.5 17.5l-1 2.5"/></svg>'
+      };
+
+      /* ---------- 추천 활동 풀 (테마 × 실내/실외) ---------- */
+      var ACTS = {
+        sightseeing: {
+          out: [["오전", "대표 명소·전망 포인트 산책하며 둘러보기"], ["오후", "구시가지·전통 거리 골목 탐방"], ["저녁", "야경 명소에서 노을과 야경 감상"]],
+          in: [["오전", "대표 박물관·미술관 관람"], ["오후", "전통시장과 실내 쇼핑 아케이드 구경"], ["저녁", "공연·전시 또는 실내 전망대 야경"]],
+          mix: [["오전", "날이 개어 있을 때 핵심 명소 먼저 보기"], ["오후", "비 예보 시간대에는 박물관·카페로 이동"], ["저녁", "실내 맛집 거리에서 저녁 식사"]]
+        },
+        food: {
+          out: [["오전", "아침 시장·재래시장 먹거리 투어"], ["오후", "현지인 맛집 골목 도보 투어"], ["저녁", "야시장·포장마차 거리에서 저녁"]],
+          in: [["오전", "실내 푸드홀·백화점 식품관 탐방"], ["오후", "유명 카페·디저트 가게 순례"], ["저녁", "현지 요리 쿠킹 클래스 또는 실내 맛집"]],
+          mix: [["오전", "시장 먹거리는 오전 맑은 틈에"], ["오후", "카페에서 비를 피하며 디저트 타임"], ["저녁", "실내 맛집에서 여유 있게 저녁"]]
+        },
+        rest: {
+          out: [["오전", "공원·해변 산책과 벤치 휴식"], ["오후", "한적한 카페 테라스에서 쉬기"], ["저녁", "강변·해변 노을 산책"]],
+          in: [["오전", "호텔·숙소 근처 실내 스파·찜질"], ["오후", "서점·도서관 같은 조용한 실내 공간"], ["저녁", "숙소에서 영화·독서로 마무리"]],
+          mix: [["오전", "맑은 오전에 가벼운 산책"], ["오후", "실내 스파나 카페에서 느긋하게"], ["저녁", "숙소 근처 실내에서 저녁 식사"]]
+        },
+        activity: {
+          out: [["오전", "자전거·하이킹 등 야외 액티비티"], ["오후", "수상 스포츠나 전망 트레킹"], ["저녁", "야외 산책로를 따라 야간 라이딩"]],
+          in: [["오전", "실내 클라이밍·스포츠 센터"], ["오후", "실내 테마 체험관·아쿠아리움"], ["저녁", "실내 공연·스포츠 경기 관람"]],
+          mix: [["오전", "비 오기 전 오전에 야외 활동 집중"], ["오후", "실내 스포츠·체험으로 전환"], ["저녁", "실내에서 저녁과 휴식"]]
+        }
+      };
+
+      function planFor(day) {
+        var prob = day.prob == null ? 0 : day.prob;
+        var wet = day.info.kind === "wet" || prob >= 50 || day.precip >= 1;
+        var maybeWet = prob >= 30 || day.precip >= 0.3;
+        if (wet) return { type: "in", badge: "실내 일정 추천", cls: "in" };
+        if (maybeWet) return { type: "mix", badge: "실외 우선 · 비 대비", cls: "mix" };
+        return { type: "out", badge: "실외 일정 추천", cls: "out" };
+      }
+      function dayTip(day, plan) {
+        var tips = [];
+        if (plan.type === "in") tips.push("비가 예보돼 있어 이동 동선을 짧게 잡고, 우산·여벌 양말을 챙기세요.");
+        if (plan.type === "mix") tips.push("강수 확률이 애매한 날입니다. 실외 일정을 오전에 몰고 실내 대안을 준비하세요.");
+        if (day.tmax >= 30) tips.push("폭염 수준의 더위가 예상됩니다. 한낮 야외 활동은 줄이고 물을 자주 마시세요.");
+        if (day.tmax <= 2) tips.push("한파 수준의 추위입니다. 방한 장비를 단단히 챙기세요.");
+        if (day.wind >= 40) tips.push("바람이 강하게 붑니다. 모자·우산이 날아가지 않게 주의하세요.");
+        if (day.info.label === "눈" || day.info.label === "눈 소나기") tips.push("눈이 예보돼 있습니다. 미끄럼에 주의하고 방수 신발이 좋습니다.");
+        if (!tips.length) tips.push("무난한 날씨입니다. 계획한 일정을 여유 있게 즐기세요.");
+        return tips.join(" ");
+      }
+
+      /* ---------- 저장 (localStorage): 짐 체크 상태·직접 수정한 일정 ---------- */
+      var store = { checks: {}, acts: {} };
+      var storeKey = "";
+      function tripKeyFor(place, s, e) {
+        return "tripPlanner:v1:" + place.latitude.toFixed(3) + "," + place.longitude.toFixed(3) + ":" + s + ":" + e + ":" + theme;
+      }
+      function loadStore(key) {
+        storeKey = key; store = { checks: {}, acts: {} };
+        try {
+          var raw = localStorage.getItem(key);
+          if (raw) {
+            var p = JSON.parse(raw);
+            if (p && typeof p === "object") { store.checks = p.checks || {}; store.acts = p.acts || {}; }
+          }
+        } catch (err) {}
+      }
+      function saveStore() {
+        try { localStorage.setItem(storeKey, JSON.stringify(store)); } catch (err) {}
+      }
+
+      /* ---------- 모의/참고 데이터 (예보 범위 밖 날짜·API 오류 시) ---------- */
+      function hashStr(s) {
+        var h = 2166136261;
+        for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+        return h >>> 0;
+      }
+      function mockDay(place, iso) {
+        var seed = hashStr(place.name + "|" + iso);
+        function rnd() { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return (seed % 1000) / 1000; }
+        var month = parseInt(iso.slice(5, 7), 10);
+        var baseByMonth = [1, 3, 8, 14, 19, 23, 26, 27, 22, 16, 9, 3];
+        var latAdj = (37 - Math.min(55, Math.abs(place.latitude))) * 0.45;
+        var tmax = Math.round((baseByMonth[month - 1] + latAdj + rnd() * 5 - 1) * 10) / 10;
+        var tmin = Math.round((tmax - 5 - rnd() * 4) * 10) / 10;
+        var r = rnd(), code, prob, precip;
+        if (r < 0.45) { code = 0; prob = 0; precip = 0; }
+        else if (r < 0.65) { code = 2; prob = 10; precip = 0; }
+        else if (r < 0.78) { code = 3; prob = 20; precip = 0; }
+        else if (r < 0.93) { code = 61; prob = 60 + Math.floor(rnd() * 30); precip = Math.round((2 + rnd() * 8) * 10) / 10; }
+        else if (tmax <= 2) { code = 71; prob = 70; precip = Math.round((2 + rnd() * 4) * 10) / 10; }
+        else { code = 95; prob = 70; precip = Math.round((3 + rnd() * 6) * 10) / 10; }
+        return { date: iso, code: code, info: codeInfo(code), tmax: tmax, tmin: tmin, precip: precip, prob: prob, wind: Math.round(8 + rnd() * 22), mock: true };
+      }
+
+      /* ---------- 짐 체크리스트 생성 ---------- */
+      function buildPacking(days, nights) {
+        var items = [];
+        function add(group, name, why) { items.push({ group: group, name: name, why: why || "" }); }
+        var minT = Math.min.apply(null, days.map(function (d) { return d.tmin; }));
+        var maxT = Math.max.apply(null, days.map(function (d) { return d.tmax; }));
+        var anyRain = days.some(function (d) { return d.info.kind === "wet" || (d.prob || 0) >= 40 || d.precip >= 0.5; });
+        var anySnow = days.some(function (d) { return d.info.label.indexOf("눈") === 0; });
+        var anyHot = days.some(function (d) { return d.tmax >= 28; });
+        var anyWind = days.some(function (d) { return d.wind >= 35; });
+        var uvHot = days.some(function (d) { return d.info.kind === "sunny" && d.tmax >= 24; });
+
+        add("기본", "여권·신분증 등 신분 확인 서류", "본인 확인용 — 번호를 앱에 입력하지 마세요");
+        add("기본", "결제 카드와 소액 현금", "");
+        add("기본", "휴대폰 충전기와 보조배터리", "");
+        add("기본", "세면도구와 개인 상비약", "");
+        add("기본", "숙소·교통 정보 캡처본", "오프라인에서도 볼 수 있게");
+        add("의류", "상의·하의 " + Math.max(2, Math.ceil(days.length * 0.8)) + "벌 내외", days.length + "일 일정 기준");
+        add("의류", "속옷·양말 " + days.length + "세트", "");
+        add("의류", "잠옷", "");
+        if (minT <= 2) { add("의류", "두꺼운 패딩·겨울 외투", "최저 " + Math.round(minT) + "°C 예보"); add("의류", "장갑·목도리·비니", "한파 대비"); add("의류", "핫팩", ""); }
+        else if (minT <= 10) { add("의류", "경량 패딩이나 두꺼운 재킷", "최저 " + Math.round(minT) + "°C 예보"); add("의류", "긴팔 겹쳐 입기용 이너", "일교차 대비"); }
+        else if (minT <= 17) { add("의류", "가벼운 겉옷(바람막이·가디건)", "최저 " + Math.round(minT) + "°C 예보"); }
+        if (maxT >= 28) { add("의류", "통풍 잘 되는 반팔·반바지", "최고 " + Math.round(maxT) + "°C 예보"); add("의류", "땀 흡수 잘 되는 여벌 티셔츠", ""); }
+        if (maxT - minT >= 10) add("의류", "겹쳐 입을 얇은 옷 한 벌", "일교차 " + Math.round(maxT - minT) + "°C로 큼");
+        if (anyRain) {
+          add("날씨 대비", "접이식 우산", "비 예보 있는 날 포함");
+          add("날씨 대비", "방수 재킷 또는 우비", "");
+          add("날씨 대비", "여벌 양말 1~2켤레", "신발이 젖었을 때 교체용");
+          add("날씨 대비", "지퍼백·방수 파우치", "젖은 물건·전자기기 보호");
+        }
+        if (anySnow) { add("날씨 대비", "방수 부츠나 미끄럼 방지 신발", "눈 예보"); add("날씨 대비", "핫팩", "눈 오는 날 체온 유지"); }
+        if (anyHot || uvHot) {
+          add("날씨 대비", "선크림", "맑고 더운 날 자외선 차단");
+          add("날씨 대비", "모자와 선글라스", "");
+          add("날씨 대비", "휴대용 물병", "수분 보충");
+        }
+        if (anyWind) add("날씨 대비", "바람에 강한 겉옷(후드·끈 있는 모자)", "강풍 예보 있는 날 포함");
+        if (theme === "activity") add("일정 맞춤", "활동에 맞는 운동화·전용 장비", "액티비티 테마");
+        if (theme === "rest") add("일정 맞춤", "읽을 책이나 태블릿", "휴식 테마");
+        if (theme === "food") add("일정 맞춤", "소화제와 물티슈", "맛집 테마");
+        if (nights >= 3) add("기본", "여행용 세탁망·빨래 봉투", nights + "박 일정");
+        var groups = [], byGroup = {};
+        items.forEach(function (it) {
+          if (!byGroup[it.group]) { byGroup[it.group] = []; groups.push(it.group); }
+          byGroup[it.group].push(it);
+        });
+        return groups.map(function (g) { return { name: g, items: byGroup[g] }; });
+      }
+
+      /* ---------- 렌더링 ---------- */
+      var WD = ["일", "월", "화", "수", "목", "금", "토"];
+      function fmtDate(iso) {
+        var d = new Date(iso + "T00:00:00");
+        return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + WD[d.getDay()] + ")";
+      }
+      var currentPacking = [];
+
+      function render(place, days, apiFailed) {
+        var mockCount = days.filter(function (d) { return d.mock; }).length;
+        var banner = $("mock-banner");
+        if (mockCount > 0) {
+          banner.classList.add("show");
+          $("mock-banner-sub").textContent = apiFailed
+            ? "예보 API에 연결하지 못해 전체 일정을 모의 데이터로 만들었어요. 실제 날씨와 다를 수 있으니 참고용으로만 보세요."
+            : "선택한 기간 중 " + mockCount + "일은 예보 제공 범위(오늘부터 16일)를 벗어나 모의 데이터로 채웠어요. 실제 예보가 나오면 다시 확인해 주세요.";
+        } else {
+          banner.classList.remove("show");
+        }
+        $("result-title").textContent = placeLabel(place) + " " + days.length + "일 일정";
+        var now = new Date();
+        $("result-meta").textContent = fmtDate(days[0].date) + " ~ " + fmtDate(days[days.length - 1].date) +
+          (mockCount === days.length
+            ? " · 모의/참고 데이터 기준 (실제 예보 아님)"
+            : " · " + now.getHours() + "시 " + String(now.getMinutes()).padStart(2, "0") + "분에 불러온 실제 예보 기준");
+        var rainDays = days.filter(function (d) { return planFor(d).type === "in"; }).length;
+        var sunDays = days.filter(function (d) { return planFor(d).type === "out"; }).length;
+        var lo = Math.round(Math.min.apply(null, days.map(function (d) { return d.tmin; })));
+        var hi = Math.round(Math.max.apply(null, days.map(function (d) { return d.tmax; })));
+        $("overview").innerHTML =
+          '<span class="ov-pill">실외 좋은 날 <b>' + sunDays + "일</b></span>" +
+          '<span class="ov-pill">비·눈 오는 날 <b>' + rainDays + "일</b></span>" +
+          '<span class="ov-pill">기온 <b>' + lo + "°C ~ " + hi + "°C</b></span>" +
+          (mockCount ? '<span class="ov-pill">모의 데이터 <b>' + mockCount + "일</b> 포함</span>" : "");
+
+        var list = $("day-list"); list.innerHTML = "";
+        days.forEach(function (day, idx) {
+          var plan = planFor(day);
+          var savedActs = store.acts[day.date];
+          var acts = (savedActs && savedActs.length)
+            ? savedActs.map(function (a) { return [a[0], a[1]]; })
+            : ACTS[theme][plan.type].map(function (a) { return [a[0], a[1]]; });
+          var card = document.createElement("article");
+          card.className = "day-card";
+          card.innerHTML =
+            '<div class="day-top">' +
+              '<div class="day-ico ' + day.info.kind + '">' + ICONS[day.info.kind] + "</div>" +
+              '<div class="day-main"><div class="day-date">' + (idx + 1) + "일차 · " + fmtDate(day.date) +
+              (day.mock ? '<span class="mock-tag">모의 데이터</span>' : "") + "</div>" +
+              '<div class="day-cond">' + day.info.label + "</div></div>" +
+              '<div class="day-temps"><span class="lo">' + Math.round(day.tmin) + "°</span> / <span class=\"hi\">" + Math.round(day.tmax) + "°</span></div>" +
+            "</div>" +
+            '<div class="day-stats">' +
+              "<span>강수 확률 " + (day.prob == null ? "—" : day.prob + "%") + "</span>" +
+              "<span>예상 강수량 " + (day.precip == null ? "—" : day.precip.toFixed(1) + "mm") + "</span>" +
+              "<span>최대 풍속 " + (day.wind == null ? "—" : Math.round(day.wind) + "km/h") + "</span>" +
+            "</div>" +
+            '<span class="plan-badge ' + plan.cls + '">' + plan.badge + "</span>";
+          /* 일정은 직접 고치고, 추가하고, 지울 수 있다 — 수정 내용은 자동 저장 */
+          var ul = document.createElement("ul");
+          ul.className = "day-acts";
+          function persistActs() { store.acts[day.date] = acts; saveStore(); }
+          function addActRow(a) {
+            var li = document.createElement("li");
+            var slot = document.createElement("span");
+            slot.className = "slot"; slot.textContent = a[0];
+            var inp = document.createElement("input");
+            inp.type = "text"; inp.className = "act-input"; inp.value = a[1];
+            inp.setAttribute("aria-label", fmtDate(day.date) + " " + a[0] + " 일정 (직접 수정 가능)");
+            inp.addEventListener("input", function () { a[1] = inp.value; persistActs(); });
+            var del = document.createElement("button");
+            del.type = "button"; del.className = "act-del"; del.textContent = "×";
+            del.title = "이 일정 삭제"; del.setAttribute("aria-label", "이 일정 삭제");
+            del.addEventListener("click", function () {
+              var i = acts.indexOf(a);
+              if (i >= 0) acts.splice(i, 1);
+              li.remove(); persistActs();
+            });
+            li.appendChild(slot); li.appendChild(inp); li.appendChild(del);
+            ul.appendChild(li);
+          }
+          acts.forEach(addActRow);
+          card.appendChild(ul);
+          var addBtn = document.createElement("button");
+          addBtn.type = "button"; addBtn.className = "add-act"; addBtn.textContent = "+ 일정 추가";
+          addBtn.addEventListener("click", function () {
+            var na = ["메모", ""];
+            acts.push(na); addActRow(na); persistActs();
+            var inputs = ul.querySelectorAll(".act-input");
+            var lastInp = inputs[inputs.length - 1];
+            if (lastInp) lastInp.focus();
+          });
+          card.appendChild(addBtn);
+          var tip = document.createElement("p");
+          tip.className = "day-tip"; tip.textContent = dayTip(day, plan);
+          card.appendChild(tip);
+          list.appendChild(card);
+        });
+
+        var nights = Math.max(0, days.length - 1);
+        currentPacking = buildPacking(days, nights);
+        var packWrap = $("pack-list"); packWrap.innerHTML = "";
+        currentPacking.forEach(function (g) {
+          var div = document.createElement("div"); div.className = "pack-group";
+          var h = document.createElement("h3"); h.textContent = g.name; div.appendChild(h);
+          var ul = document.createElement("ul"); ul.className = "pack-list";
+          g.items.forEach(function (it) {
+            var li = document.createElement("li"); li.className = "pack-item";
+            var lab = document.createElement("label");
+            var cb = document.createElement("input"); cb.type = "checkbox";
+            cb.checked = !!store.checks[it.name];
+            cb.addEventListener("change", function () {
+              store.checks[it.name] = cb.checked; saveStore(); updatePackCount();
+            });
+            var span = document.createElement("span"); span.className = "txt"; span.textContent = it.name;
+            lab.appendChild(cb); lab.appendChild(span);
+            if (it.why) { var w = document.createElement("span"); w.className = "why"; w.textContent = it.why; span.appendChild(w); }
+            li.appendChild(lab); ul.appendChild(li);
+          });
+          div.appendChild(ul); packWrap.appendChild(div);
+        });
+        updatePackCount();
+        $("src-note").innerHTML = '날씨 데이터: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> 실시간 예보 API (무료, 열쇠 불필요). 예보는 바뀔 수 있으니 출발 전날 한 번 더 확인하세요. 추천 일정은 날씨 유형에 맞춘 일반 제안으로, 예약·결제 기능은 제공하지 않습니다.';
+        $("results").classList.add("show");
+        $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+      function updatePackCount() {
+        var boxes = $("pack-list").querySelectorAll('input[type="checkbox"]');
+        var total = boxes.length, done = 0;
+        boxes.forEach(function (b) { if (b.checked) done++; });
+        $("pack-count").textContent = done + " / " + total + " 챙김";
+        $("pack-bar").style.width = total ? (done / total * 100) + "%" : "0%";
+      }
+
+      /* ---------- 복사 ---------- */
+      $("copy-btn").addEventListener("click", function () {
+        var lines = ["[날씨 맞춤 짐 체크리스트]"];
+        currentPacking.forEach(function (g) {
+          lines.push("■ " + g.name);
+          g.items.forEach(function (it) { lines.push("□ " + it.name + (it.why ? " (" + it.why + ")" : "")); });
+        });
+        var text = lines.join("\n");
+        function done() { $("copy-note").textContent = "복사됐습니다. 메모 앱에 붙여넣어 쓰세요."; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
+        } else { fallbackCopy(text); done(); }
+      });
+      function fallbackCopy(text) {
+        var ta = document.createElement("textarea");
+        ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      /* ---------- 제출 ---------- */
+      function showError(msg) {
+        var el = $("form-error");
+        el.textContent = msg; el.classList.add("show");
+      }
+      function hideError() { $("form-error").classList.remove("show"); }
+
+      $("planner-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        hideError();
+        var start = startInput.value, end = endInput.value;
+        if (!start || !end) { showError("출발일과 종료일을 선택해 주세요."); return; }
+        if (end < start) { showError("종료일이 출발일보다 빠릅니다. 날짜를 확인해 주세요."); return; }
+        var dayCount = Math.round((new Date(end) - new Date(start)) / 86400000) + 1;
+        if (dayCount > 16) { showError("한 번에 최대 16일까지만 계획할 수 있습니다. 기간을 줄여 주세요."); return; }
+
+        var btn = $("go-btn");
+        function run(place) {
+          btn.disabled = true; btn.textContent = "예보 불러오는 중…";
+          $("loading").classList.add("show");
+          loadStore(tripKeyFor(place, start, end));
+          // Open-Meteo 예보는 오늘부터 16일까지만 제공 → 범위 안은 실제 예보, 범위 밖은 모의 데이터로 채운다
+          var todayISO = toISODate(new Date());
+          var maxD = new Date(); maxD.setDate(maxD.getDate() + 15);
+          var maxISO = toISODate(maxD);
+          var realStart = start < todayISO ? todayISO : start;
+          var realEnd = end > maxISO ? maxISO : end;
+          function finish(realDays, apiFailed) {
+            var byDate = {};
+            realDays.forEach(function (d) { byDate[d.date] = d; });
+            var days = [];
+            var cur = new Date(start + "T00:00:00"), last = new Date(end + "T00:00:00");
+            while (cur <= last) {
+              var iso = toISODate(cur);
+              days.push(byDate[iso] || mockDay(place, iso));
+              cur.setDate(cur.getDate() + 1);
+            }
+            render(place, days, apiFailed);
+            $("loading").classList.remove("show");
+            btn.disabled = false; btn.textContent = "예보 불러와서 일정·짐 짜기";
+          }
+          if (realEnd < realStart) { finish([], false); return; }
+          var url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude +
+            "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max" +
+            "&timezone=auto&start_date=" + realStart + "&end_date=" + realEnd;
+          fetch(url).then(function (r) { if (!r.ok) throw new Error("fc " + r.status); return r.json(); })
+            .then(function (j) {
+              var d = j.daily;
+              var realDays = d.time.map(function (t, i) {
+                return {
+                  date: t, code: d.weather_code[i], info: codeInfo(d.weather_code[i]),
+                  tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i],
+                  precip: d.precipitation_sum[i],
+                  prob: d.precipitation_probability_max ? d.precipitation_probability_max[i] : null,
+                  wind: d.wind_speed_10m_max[i], mock: false
+                };
+              });
+              finish(realDays, false);
+            })
+            .catch(function () { finish([], true); });
+        }
+
+        if (selectedPlace) { run(selectedPlace); return; }
+        var q = cityInput.value.trim();
+        if (!q) { showError("여행 도시를 입력하고 목록에서 선택해 주세요."); return; }
+        btn.disabled = true;
+        searchCities(q).then(function (res) {
+          btn.disabled = false;
+          if (!res.length) { showError("'" + q + "' 도시를 찾지 못했습니다. 철자를 확인하거나 목록에서 골라 주세요."); return; }
+          setPlace(res[0]); run(res[0]);
+        }).catch(function () {
+          btn.disabled = false;
+          showError("도시 검색에 실패했습니다. 다시 시도해 주세요.");
+        });
+      });
+
+      /* ---------- 열자마자 기본 여행지(제주)로 바로 결과 표시 ---------- */
+      (function autoLoad() {
+        setPlace(PRESETS["제주"]);
+        var ev;
+        try { ev = new Event("submit", { cancelable: true }); }
+        catch (err) { ev = document.createEvent("Event"); ev.initEvent("submit", false, true); }
+        $("planner-form").dispatchEvent(ev);
+      })();
+    </script>
+  </body>
+</html>
