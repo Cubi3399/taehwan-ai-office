@@ -235,6 +235,13 @@
       }
       .mock-banner.show { display: block; }
       .mock-banner .sub2 { display: block; font-weight: 600; font-size: .86rem; margin-top: 3px; }
+      .retry-btn {
+        margin-top: 10px; padding: 8px 18px; border-radius: 8px;
+        border: 1.5px solid var(--warn); background: var(--surface); color: var(--warn);
+        font-weight: 700; font-size: .92rem; cursor: pointer; min-height: 2.5rem;
+        max-width: 100%;
+      }
+      .retry-btn:hover { background: var(--warn); color: #fff; }
       .mock-tag {
         display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
         background: var(--warn-soft); color: var(--warn); font-size: .75rem; font-weight: 800; vertical-align: middle;
@@ -294,6 +301,7 @@
       <div class="mock-banner" id="mock-banner" role="alert">
         모의/참고 데이터예요
         <span class="sub2" id="mock-banner-sub"></span>
+        <button type="button" class="retry-btn" id="retry-btn" style="display:none;">다시 시도</button>
       </div>
 
       <form class="card" id="planner-form" novalidate>
@@ -329,7 +337,7 @@
               <input type="date" id="end-date" />
             </div>
           </div>
-          <p class="hint">날씨 예보는 오늘부터 최대 16일 앞까지 제공됩니다. 범위를 벗어난 날짜는 "모의/참고 데이터예요" 배너와 함께 모의 데이터로 표시됩니다.</p>
+          <p class="hint">날씨 예보는 오늘부터 15일 뒤까지(총 16일간) 제공됩니다. 범위를 벗어난 날짜는 "모의/참고 데이터예요" 배너와 함께 모의 데이터로 표시됩니다.</p>
         </div>
 
         <div class="field">
@@ -391,13 +399,28 @@
         if (endInput.value < startInput.value) endInput.value = startInput.value;
       });
 
+      /* ---------- 스크롤 제어: 초기 자동 로드·테마 재렌더·재시도 시에는 스크롤하지 않음 ---------- */
+      var suppressNextScroll = false;
+      function dispatchSubmitWithoutScroll() {
+        suppressNextScroll = true;
+        var ev;
+        try { ev = new Event("submit", { cancelable: true }); }
+        catch (err) { ev = document.createEvent("Event"); ev.initEvent("submit", false, true); }
+        $("planner-form").dispatchEvent(ev);
+      }
+
       /* ---------- 테마 선택 ---------- */
       var theme = "sightseeing";
       document.querySelectorAll(".theme-btn").forEach(function (btn) {
         btn.addEventListener("click", function () {
+          var wasPressed = btn.getAttribute("aria-pressed") === "true";
           document.querySelectorAll(".theme-btn").forEach(function (b) { b.setAttribute("aria-pressed", "false"); });
           btn.setAttribute("aria-pressed", "true");
           theme = btn.getAttribute("data-theme");
+          /* 테마를 바꾸면 조회 버튼을 다시 누르지 않아도 현재 도시·날짜로 즉시 다시 렌더링 */
+          if (!wasPressed && selectedPlace) {
+            dispatchSubmitWithoutScroll();
+          }
         });
       });
 
@@ -671,13 +694,16 @@
       function render(place, days, apiFailed) {
         var mockCount = days.filter(function (d) { return d.mock; }).length;
         var banner = $("mock-banner");
+        var retryBtnEl = $("retry-btn");
         if (mockCount > 0) {
           banner.classList.add("show");
           $("mock-banner-sub").textContent = apiFailed
             ? "예보 API에 연결하지 못해 전체 일정을 모의 데이터로 만들었어요. 실제 날씨와 다를 수 있으니 참고용으로만 보세요."
-            : "선택한 기간 중 " + mockCount + "일은 예보 제공 범위(오늘부터 16일)를 벗어나 모의 데이터로 채웠어요. 실제 예보가 나오면 다시 확인해 주세요.";
+            : "선택한 기간 중 " + mockCount + "일은 예보 제공 범위(오늘부터 15일 뒤까지, 총 16일간)를 벗어나 모의 데이터로 채웠어요. 실제 예보가 나오면 다시 확인해 주세요.";
+          if (retryBtnEl) retryBtnEl.style.display = apiFailed ? "inline-block" : "none";
         } else {
           banner.classList.remove("show");
+          if (retryBtnEl) retryBtnEl.style.display = "none";
         }
         $("result-title").textContent = placeLabel(place) + " " + days.length + "일 일정";
         var now = new Date();
@@ -785,7 +811,10 @@
         updatePackCount();
         $("src-note").innerHTML = '날씨 데이터: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> 실시간 예보 API (무료, 열쇠 불필요). 예보는 바뀔 수 있으니 출발 전날 한 번 더 확인하세요. 추천 일정은 날씨 유형에 맞춘 일반 제안으로, 예약·결제 기능은 제공하지 않습니다.';
         $("results").classList.add("show");
-        $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+        if (!suppressNextScroll) {
+          $("results").scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+        suppressNextScroll = false;
       }
       function updatePackCount() {
         var boxes = $("pack-list").querySelectorAll('input[type="checkbox"]');
@@ -793,6 +822,14 @@
         boxes.forEach(function (b) { if (b.checked) done++; });
         $("pack-count").textContent = done + " / " + total + " 챙김";
         $("pack-bar").style.width = total ? (done / total * 100) + "%" : "0%";
+      }
+
+      /* ---------- API 실패 배너 다시 시도 ---------- */
+      var retryBtn = $("retry-btn");
+      if (retryBtn) {
+        retryBtn.addEventListener("click", function () {
+          dispatchSubmitWithoutScroll();
+        });
       }
 
       /* ---------- 복사 ---------- */
@@ -818,6 +855,7 @@
 
       /* ---------- 제출 ---------- */
       function showError(msg) {
+        suppressNextScroll = false;
         var el = $("form-error");
         el.textContent = msg; el.classList.add("show");
       }
@@ -892,13 +930,10 @@
         });
       });
 
-      /* ---------- 열자마자 기본 여행지(제주)로 바로 결과 표시 ---------- */
+      /* ---------- 열자마자 기본 여행지(제주)로 바로 결과 표시 (초기 로드에서는 결과로 스크롤하지 않음) ---------- */
       (function autoLoad() {
         setPlace(PRESETS["제주"]);
-        var ev;
-        try { ev = new Event("submit", { cancelable: true }); }
-        catch (err) { ev = document.createEvent("Event"); ev.initEvent("submit", false, true); }
-        $("planner-form").dispatchEvent(ev);
+        dispatchSubmitWithoutScroll();
       })();
     </script>
   </body>
