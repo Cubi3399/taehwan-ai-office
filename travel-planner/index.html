@@ -246,14 +246,28 @@
         display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
         background: var(--warn-soft); color: var(--warn); font-size: .75rem; font-weight: 800; vertical-align: middle;
       }
+      .gen-tag {
+        display: inline-block; margin-left: 8px; margin-top: 12px; padding: 4px 11px; border-radius: 999px;
+        background: var(--surface-2); color: var(--ink-2); font-size: .82rem; font-weight: 700; vertical-align: middle;
+      }
       .day-acts li { display: flex; align-items: center; gap: 8px; }
       .day-acts li::before { top: 50%; margin-top: -4px; }
       .day-acts .slot { flex: 0 0 auto; margin-right: 0; }
       .day-acts .act-input {
         flex: 1 1 auto; min-width: 0; min-height: 2.5rem; border: 0; background: transparent;
-        padding: 4px 6px; border-radius: 6px; font-size: .95rem; width: auto;
-        overflow-x: auto; text-overflow: ellipsis; white-space: nowrap;
+        padding: 8px 6px; border-radius: 6px; font-size: .95rem; width: auto;
+        resize: none; overflow: hidden; line-height: 1.45; word-break: keep-all; overflow-wrap: break-word;
+        font-family: inherit;
       }
+      .act-move {
+        flex: 0 0 auto; border: 0; background: none; cursor: pointer; color: var(--ink-3);
+        font-size: .95rem; line-height: 1; padding: 6px 2px; min-height: 2.25rem; width: 1.7rem; border-radius: 6px;
+      }
+      .act-move:hover:not(:disabled) { color: var(--accent); }
+      .act-move:disabled { opacity: .3; cursor: default; }
+      .reset-act { margin-left: 8px; }
+      .saved-note { display: none; font-size: .85rem; color: var(--accent); font-weight: 700; margin: 8px 0 0; }
+      .saved-note.show { display: block; }
       .day-acts .act-input:focus { background: var(--surface-2); outline: 1.5px solid var(--accent); }
       .act-del {
         flex: 0 0 auto; border: 0; background: none; cursor: pointer; color: var(--ink-3);
@@ -282,10 +296,14 @@
       @media (max-width: 480px) {
         .dates { grid-template-columns: 1fr; }
       }
+      .day-date, .day-cond { overflow-wrap: break-word; }
       @media (max-width: 420px) {
         .wrap { padding: 14px 12px 48px; }
         .hero h1 { font-size: 1.45rem; }
         .card { padding: 15px; }
+        .day-card { padding: 13px; }
+        .day-ico { width: 44px; height: 44px; border-radius: 10px; }
+        .day-ico svg { width: 25px; height: 25px; }
         .day-temps { font-size: .95rem; }
       }
     </style>
@@ -337,7 +355,7 @@
               <input type="date" id="end-date" />
             </div>
           </div>
-          <p class="hint">날씨 예보는 오늘부터 15일 뒤까지(총 16일간) 제공됩니다. 범위를 벗어난 날짜는 "모의/참고 데이터예요" 배너와 함께 모의 데이터로 표시됩니다.</p>
+          <p class="hint">실제 날씨 예보는 오늘부터 14일 뒤까지 제공됩니다. 범위를 벗어난 날짜는 "모의/참고 데이터예요" 배너와 함께 모의 데이터로 표시됩니다.</p>
         </div>
 
         <div class="field">
@@ -375,6 +393,7 @@
           <span class="copy-note" id="copy-note"></span>
         </div>
         <p class="save-note">체크한 짐과 직접 수정·추가한 일정은 이 기기에 자동 저장됩니다.</p>
+        <p class="saved-note" id="saved-note" role="status"></p>
         <p class="src-note" id="src-note"></p>
       </section>
     </main>
@@ -430,6 +449,7 @@
       var debounceTimer = null, lastQuery = "";
 
       function placeLabel(p) {
+        if (p.krDirect) return p.name + " · " + p.admin1;
         var parts = [p.name];
         if (p.admin1 && p.admin1 !== p.name) parts.push(p.admin1);
         if (p.country) parts.push(p.country);
@@ -466,6 +486,69 @@
         "하와이": "Honolulu", "시드니": "Sydney", "멜버른": "Melbourne"
       };
       function resolveQuery(q) { return CITY_ALIAS[q] || q; }
+      /* ---------- 국내 도시 좌표표 (지오코딩 우회) ----------
+         Open-Meteo 지오코딩이 한글 도시명을 동명이인 도시로 잘못 잡거나(원주·안동 등)
+         아예 찾지 못하는(김해·삼척 등) 문제가 실측돼, 아래 도시명은 좌표를 직접 들고 있다.
+         이 표에 있는 이름으로 검색하면 지오코딩을 건너뛰고 그 좌표로 바로 예보를 조회한다.
+         표에 없는 도시만 기존 지오코딩 후보 선택(admin1 표시)을 쓴다.
+         값: [위도, 경도, 시·도 약칭] — 시·도는 각 도시의 실제 소속 광역자치단체 */
+      var KR_CITIES = {
+        "제주": [33.4888, 126.4987, "제주"], "서귀포": [33.2569, 126.5624, "제주"],
+        "서울": [37.5667, 126.9783, "서울"], "부산": [35.18, 129.0752, "부산"],
+        "인천": [37.456, 126.7052, "인천"], "대구": [35.8713, 128.6018, "대구"],
+        "대전": [36.3497, 127.3849, "대전"], "광주": [35.1595, 126.8515, "광주"],
+        "울산": [35.5392, 129.3119, "울산"], "세종": [36.48, 127.289, "세종"],
+        "수원": [37.2663, 127.0004, "경기"],
+        "강릉": [37.7645, 128.8994, "강원"], "속초": [38.2087, 128.5835, "강원"],
+        "춘천": [37.8846, 127.7167, "강원"], "원주": [37.3164, 127.9228, "강원"],
+        "동해": [37.4976, 129.1226, "강원"], "태백": [37.1759, 128.984, "강원"],
+        "삼척": [37.45, 129.1652, "강원"], "양양": [38.0598, 128.6672, "강원"],
+        "경주": [35.7983, 129.139, "경북"], "포항": [36.0712, 129.3427, "경북"],
+        "구미": [36.1282, 128.3312, "경북"], "안동": [36.5741, 128.6749, "경북"],
+        "영주": [36.8109, 128.6256, "경북"], "청송": [36.4359, 129.057, "경북"],
+        "영덕": [36.4103, 129.3783, "경북"], "울진": [36.9817, 129.3955, "경북"],
+        "봉화": [36.8931, 128.7325, "경북"], "울릉도": [37.4844, 130.9057, "경북"],
+        "의성": [36.3528, 128.6972, "경북"],
+        "창원": [35.2581, 128.607, "경남"], "김해": [35.2342, 128.8894, "경남"],
+        "통영": [34.8544, 128.4331, "경남"], "거제": [34.8806, 128.6211, "경남"],
+        "남해": [34.8388, 127.8924, "경남"], "하동": [35.0639, 127.7616, "경남"],
+        "함양": [35.6035, 127.8559, "경남"], "거창": [35.6866, 127.9095, "경남"],
+        "합천": [35.5666, 128.1658, "경남"], "산청": [35.415, 127.8735, "경남"],
+        "전주": [35.8501, 127.1624, "전북"], "익산": [35.9413, 126.9459, "전북"],
+        "군산": [35.9676, 126.7369, "전북"], "정읍": [35.5758, 126.8419, "전북"],
+        "부안": [35.7265, 126.7377, "전북"], "남원": [35.4164, 127.3904, "전북"],
+        "청주": [36.6471, 127.3924, "충북"], "충주": [36.9753, 127.9081, "충북"],
+        "제천": [37.1271, 128.206, "충북"], "단양": [36.9845, 128.3656, "충북"],
+        "천안": [36.8103, 127.1468, "충남"], "아산": [36.7921, 127.1045, "충남"],
+        "공주": [36.4465, 127.119, "충남"], "보령": [36.3334, 126.6127, "충남"],
+        "서산": [36.7848, 126.4503, "충남"], "태안": [36.7456, 126.2979, "충남"],
+        "여수": [34.753, 127.7488, "전남"], "순천": [34.9458, 127.5041, "전남"],
+        "목포": [34.7921, 126.3876, "전남"], "나주": [35.0139, 126.7175, "전남"],
+        "광양": [34.9561, 127.5878, "전남"], "보성": [34.7668, 127.0821, "전남"],
+        "담양": [35.3212, 126.9882, "전남"], "완도": [34.311, 126.755, "전남"],
+        "해남": [34.5736, 126.599, "전남"], "무안": [34.9904, 126.4817, "전남"],
+        "평택": [36.9908, 127.0853, "경기"], "가평": [37.8145, 127.5109, "경기"],
+        "파주": [37.8151, 126.7924, "경기"], "이천": [37.2642, 127.4422, "경기"],
+        "김포": [37.5976, 126.7762, "경기"], "하남": [37.5393, 127.2148, "경기"],
+        "포천": [37.8949, 127.2003, "경기"], "양평": [37.4917, 127.4874, "경기"],
+        "여주": [37.2983, 127.6371, "경기"], "안성": [37.0079, 127.2797, "경기"]
+      };
+      /* 도시명 뒤에 '시'가 붙은 입력(김해시·평택시 등)도 같은 좌표로 잡는다 */
+      function krCityKey(q) {
+        q = (q || "").trim();
+        if (KR_CITIES[q]) return q;
+        if (q.length > 1 && q.charAt(q.length - 1) === "시") {
+          var bare = q.slice(0, -1);
+          if (KR_CITIES[bare]) return bare;
+        }
+        return null;
+      }
+      function krCityPlace(q) {
+        var k = krCityKey(q);
+        if (!k) return null;
+        var c = KR_CITIES[k];
+        return { name: k, admin1: c[2], country: "대한민국", latitude: c[0], longitude: c[1], krDirect: true };
+      }
       function searchCities(q) {
         return fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(resolveQuery(q)) + "&count=6&language=ko&format=json")
           .then(function (r) { if (!r.ok) throw new Error("geo " + r.status); return r.json(); })
@@ -486,6 +569,21 @@
         });
         suggestList.classList.add("open");
       }
+      function cityNotFoundMsg(q) {
+        if (/[가-힣]/.test(q) && !CITY_ALIAS[q] && !krCityKey(q)) {
+          return "'" + q + "' 도시를 찾지 못했어요. 영문으로 입력해 보세요 (예: 김해 → Gimhae, 원주 → Wonju).";
+        }
+        return "'" + q + "' 도시를 찾지 못했습니다. 철자를 확인하거나 목록에서 골라 주세요.";
+      }
+      function showSuggestHint(q) {
+        if (!/[가-힣]/.test(q) || CITY_ALIAS[q] || krCityKey(q)) return;
+        suggestList.innerHTML = "";
+        var d = document.createElement("div");
+        d.className = "suggest-item"; d.style.cursor = "default";
+        d.textContent = "검색 결과가 없어요. 영문으로 입력해 보세요 (예: Gimhae).";
+        suggestList.appendChild(d);
+        suggestList.classList.add("open");
+      }
       cityInput.addEventListener("input", function () {
         var q = cityInput.value.trim();
         if (selectedPlace && q !== selectedPlace.name) clearPlace();
@@ -493,8 +591,14 @@
         if (q.length < 1) { suggestList.classList.remove("open"); return; }
         debounceTimer = setTimeout(function () {
           lastQuery = q;
+          /* 국내 좌표표에 있는 도시명은 지오코딩을 건너뛰고 좌표표 항목을 바로 후보로 보여 준다 */
+          var kr = krCityPlace(q);
+          if (kr) {
+            if (cityInput.value.trim() === lastQuery) renderSuggestions([kr]);
+            return;
+          }
           searchCities(q).then(function (res) {
-            if (cityInput.value.trim() === lastQuery) renderSuggestions(res);
+            if (cityInput.value.trim() === lastQuery) { renderSuggestions(res); if (!res.length) showSuggestHint(q); }
           }).catch(function () { suggestList.classList.remove("open"); });
         }, 280);
       });
@@ -503,10 +607,10 @@
       });
       /* 인기 도시는 좌표를 내장해 검색 없이 바로 선택된다 (열자마자 빠르게 결과 표시) */
       var PRESETS = {
-        "제주": { name: "제주", admin1: "제주특별자치도", country: "대한민국", latitude: 33.4996, longitude: 126.5312 },
-        "부산": { name: "부산", admin1: "부산광역시", country: "대한민국", latitude: 35.1796, longitude: 129.0756 },
-        "서울": { name: "서울", admin1: "서울특별시", country: "대한민국", latitude: 37.5665, longitude: 126.978 },
-        "강릉": { name: "강릉", admin1: "강원특별자치도", country: "대한민국", latitude: 37.7519, longitude: 128.8761 },
+        "제주": { name: "제주", admin1: "제주특별자치도", country: "대한민국", latitude: 33.4888, longitude: 126.4987 },
+        "부산": { name: "부산", admin1: "부산광역시", country: "대한민국", latitude: 35.18, longitude: 129.0752 },
+        "서울": { name: "서울", admin1: "서울특별시", country: "대한민국", latitude: 37.5667, longitude: 126.9783 },
+        "강릉": { name: "강릉", admin1: "강원특별자치도", country: "대한민국", latitude: 37.7645, longitude: 128.8994 },
         "도쿄": { name: "도쿄", admin1: "도쿄도", country: "일본", latitude: 35.6762, longitude: 139.6503 },
         "오사카": { name: "오사카", admin1: "오사카부", country: "일본", latitude: 34.6937, longitude: 135.5023 },
         "방콕": { name: "방콕", admin1: "방콕", country: "태국", latitude: 13.7563, longitude: 100.5018 },
@@ -569,7 +673,178 @@
         }
       };
 
-      function planFor(day) {
+      /* ---------- 인기 도시 전용 실제 장소표 (CITY_SPOTS, 검수 확정표) ----------
+         8개 도시 × 실외 9곳 + 실내 9곳 = 144곳. 각 풀의 마지막 3곳은 저녁용(야경·야시장·먹거리)이다.
+         순환 규칙: 실외 풀과 실내 풀을 완전히 분리해 따로 순환한다 (맑은 날은 실외만, 비 오는 날은 실내만).
+         오전·오후 슬롯은 풀의 앞 6곳(주간용)을 (일차×2 + 슬롯)%6 으로, 저녁 슬롯은 저녁용 3곳을 일차%3 으로 돌린다.
+         혼합(mix) 날은 오전 실외·오후 실내로 섞되, 일정 전체에서 이미 쓴 장소는 다시 쓰지 않는다. */
+      var CITY_SPOTS = {
+        "제주": {
+          out: ["성산일출봉 일출 산책", "사려니숲길 숲길 트레킹", "한라산 어리목 탐방로", "협재해수욕장 해변 산책", "광치기해변 해변 산책", "산굼부리 분화구 산책", "이호테우 해변 야경", "함덕해수욕장 야경 산책", "용두암 해안 야경"],
+          in: ["아쿠아플라넷 제주 관람", "제주항공우주박물관 관람", "넥슨컴퓨터박물관 관람", "오설록 티뮤지엄 관람", "제주민속자연사박물관 관람", "제주현대미술관 관람", "동문재래시장 먹거리 투어", "서귀포 매일올레시장 먹거리", "제주영화문화예술센터 영화 관람"]
+        },
+        "부산": {
+          out: ["해운대해수욕장 해변 산책", "감천문화마을 골목 탐방", "태종대 전망대 산책", "이기대 해안산책로", "송정해수욕장 해변 산책", "달맞이길 산책", "광안리해변 야경 산책", "부산 영화의전당 야경", "남포동 거리 먹거리 산책"],
+          in: ["부산아쿠아리움 관람", "국립해양박물관 관람", "부산시립미술관 관람", "신세계센텀시티 쇼핑몰 구경", "부산박물관 관람", "해운대 더베이101 실내 구경", "자갈치시장 실내 시장 구경", "부산 국제시장 먹거리 투어", "부산시민공원 실내 카페"]
+        },
+        "서울": {
+          out: ["남산공원 산책", "청계천 물길 산책", "북촌한옥마을 골목 탐방", "서울숲 산책", "반포한강공원 한강 산책", "경복궁 담장길 산책", "남산서울타워 야경", "반포 달빛무지개분수 야경", "광장시장 먹거리 거리"],
+          in: ["국립중앙박물관 관람", "서울시립미술관 관람", "코엑스아쿠아리움 관람", "롯데월드아쿠아리움 관람", "국립현대미술관 서울관 관람", "동대문디자인플라자 실내 구경", "남대문시장 실내 시장 구경", "익선동 한옥카페 골목", "롯데시네마 월드타워 영화 관람"]
+        },
+        "강릉": {
+          out: ["경포해변 해변 산책", "오죽헌 관람", "정동진해변 산책", "안목해변 커피거리 산책", "경포호수 산책", "사근진해변 산책", "안목해변 야경 산책", "경포호수 야경 산책", "강릉 중앙시장 먹거리 거리"],
+          in: ["강릉시립미술관 관람", "강릉커피박물관 관람", "참소리축음기박물관 관람", "오죽헌시립박물관 관람", "강릉올림픽뮤지엄 관람", "정동진시간박물관 관람", "강릉 중앙시장 실내 시장", "강릉아트센터 공연 관람", "안목 커피박물관 카페"]
+        },
+        "도쿄": {
+          out: ["우에노공원 산책", "메이지신궁 산책", "신주쿠교엔 산책", "오다이바 해변공원 산책", "요요기공원 산책", "아사쿠사 센소지 거리 산책", "시부야스카이 전망", "오다이바 야경 산책", "신주쿠 오모이데요코초 먹거리 거리"],
+          in: ["도쿄국립박물관 관람", "도쿄 국립근대미술관 관람", "에도도쿄박물관 관람", "팀랩 플래닛 관람", "스카이트리 전망대 관람", "긴자 식스 쇼핑몰 구경", "아메요코 시장 먹거리 투어", "도쿄역 캐릭터스트리트 구경", "가부키초 실내 관람"]
+        },
+        "오사카": {
+          out: ["오사카성 공원 산책", "우메다 공중정원 전망", "신사이바시 상점가 산책", "도톤보리 거리 산책", "나카노시마 공원 산책", "덴노지 공원 산책", "도톤보리 야경 산책", "신세카이 쓰텐카쿠 야경", "구로몬 시장 먹거리 거리"],
+          in: ["오사카 해유관 관람", "오사카 국립미술관 관람", "오사카 역사박물관 관람", "오사카 과학관 관람", "루쿠아 쇼핑몰 구경", "구로몬 시장 실내 시장", "난바 파크스 실내 구경", "도톤보리 실내 먹거리 투어", "오사카 주택박물관 관람"]
+        },
+        "방콕": {
+          out: ["왓아룬 사원 관람", "룸피니 공원 산책", "왓포 사원 관람", "짜오프라야강변 산책", "벤짜시리 공원 산책", "카오산로드 거리 산책", "아시아티크 더 리버프런트 야시장", "짜오프라야 리버크루즈 야경", "카오산로드 먹거리 거리"],
+          in: ["방콕 국립박물관 관람", "짐톰슨 하우스 관람", "아이콘시암 쇼핑몰 구경", "시암파라곤 쇼핑몰 구경", "터미널21 쇼핑몰 구경", "방콕 아트앤컬처센터 관람", "아시아티크 실내 구경", "시암나이트 야시장 먹거리", "마하나콘 스카이워크 전망"]
+        },
+        "다낭": {
+          out: ["미케 비치 해변 산책", "응우행선 대리석산 전망", "선짜반도 해안 산책", "미케 비치 북단 산책", "한강변 산책", "안방 해변 산책", "한강변 야경 산책", "용다리 야경 산책", "헬리오 야시장 먹거리"],
+          in: ["참 조각박물관 관람", "다낭 박물관 관람", "다낭 대성당 관람", "한시장 실내 시장 구경", "빈컴플라자 쇼핑몰 구경", "인도차이나 리버사이드몰 구경", "한시장 먹거리 투어", "콘시장 실내 시장 구경", "다낭 롯데마트 쇼핑몰 구경"]
+        }
+      };
+
+      /* ---------- 목록에 없는 도시용 일반 일정 변주 (기존 ACTS에 더해 일차별로 순환, 저녁 슬롯은 야경·야시장 성격으로 구성) ---------- */
+      var ACTS_ALT = {
+        sightseeing: {
+          out: [
+            [["오전", "유명 랜드마크와 전망대부터 둘러보기"], ["오후", "현지 분위기 나는 구도심 거리 산책"], ["저녁", "일몰 명소에서 하루 마무리"]],
+            [["오전", "대표 공원·광장 산책으로 시작"], ["오후", "전통 마을·역사 지구 탐방"], ["저녁", "야경 스팟에서 사진 남기기"]]
+          ],
+          in: [
+            [["오전", "지역 역사 박물관 관람"], ["오후", "실내 시장과 아케이드 쇼핑"], ["저녁", "실내 전망대에서 야경 감상"]],
+            [["오전", "미술관 특별전 관람"], ["오후", "대형 쇼핑몰에서 쇼핑과 휴식"], ["저녁", "실내 공연장에서 공연 관람"]]
+          ],
+          mix: [
+            [["오전", "맑은 틈에 야외 명소 먼저 보기"], ["오후", "흐려지면 미술관·카페로 이동"], ["저녁", "실내 상점가에서 저녁 식사"]],
+            [["오전", "핵심 명소 한 곳 집중 관람"], ["오후", "날씨 따라 박물관 또는 거리 산책"], ["저녁", "전망 좋은 실내 레스토랑에서 저녁"]]
+          ]
+        },
+        food: {
+          out: [
+            [["오전", "현지 아침 식당에서 로컬 메뉴"], ["오후", "노포 맛집 골목 탐방"], ["저녁", "야외 포차 거리에서 저녁"]],
+            [["오전", "빵집·베이커리 투어로 시작"], ["오후", "재래시장 간식 순례"], ["저녁", "노을 보이는 야외 식당에서 저녁"]]
+          ],
+          in: [
+            [["오전", "실내 시장 맛집 순례"], ["오후", "디저트 카페에서 휴식"], ["저녁", "분위기 좋은 실내 레스토랑"]],
+            [["오전", "백화점 식품관 먹거리 탐방"], ["오후", "유명 베이커리·카페 방문"], ["저녁", "현지 가정식 식당에서 저녁"]]
+          ],
+          mix: [
+            [["오전", "시장 먹거리는 오전 맑은 틈에"], ["오후", "카페에서 쉬며 비 피하기"], ["저녁", "실내 야시장 푸드코트에서 저녁"]],
+            [["오전", "아침 맛집 먼저 들르기"], ["오후", "날씨 따라 카페 또는 시장 구경"], ["저녁", "실내 맛집에서 여유 있게 저녁"]]
+          ]
+        },
+        rest: {
+          out: [
+            [["오전", "호수·강변 산책로 걷기"], ["오후", "그늘 있는 공원에서 휴식"], ["저녁", "노을 산책으로 마무리"]],
+            [["오전", "조용한 정원·식물원 산책"], ["오후", "뷰 좋은 카페 테라스에서 쉬기"], ["저녁", "숙소 근처 가벼운 산책"]]
+          ],
+          in: [
+            [["오전", "온천·스파에서 몸 풀기"], ["오후", "조용한 북카페에서 독서"], ["저녁", "숙소에서 쉬며 마무리"]],
+            [["오전", "마사지로 피로 풀기"], ["오후", "서점·도서관에서 느긋하게"], ["저녁", "숙소에서 영화 보며 휴식"]]
+          ],
+          mix: [
+            [["오전", "맑으면 가벼운 산책"], ["오후", "스파나 카페에서 휴식"], ["저녁", "숙소 근처 실내 식당에서 저녁"]],
+            [["오전", "천천히 공원 한 바퀴"], ["오후", "실내에서 차 한 잔의 여유"], ["저녁", "이른 저녁 후 숙소에서 휴식"]]
+          ]
+        },
+        activity: {
+          out: [
+            [["오전", "트레킹·등산으로 시작"], ["오후", "해변·호수 액티비티 즐기기"], ["저녁", "야외 산책로 라이딩"]],
+            [["오전", "현지 투어 프로그램 참여"], ["오후", "전망대·케이블카 체험"], ["저녁", "야간 산책 투어"]]
+          ],
+          in: [
+            [["오전", "실내 수영장·스포츠센터"], ["오후", "체험형 전시·테마관 관람"], ["저녁", "실내 경기 관람"]],
+            [["오전", "볼링·당구 등 실내 스포츠"], ["오후", "아쿠아리움·과학관 체험"], ["저녁", "보드게임 카페에서 마무리"]]
+          ],
+          mix: [
+            [["오전", "비 오기 전 야외 체험 집중"], ["오후", "실내 체험관으로 이동"], ["저녁", "실내에서 저녁과 휴식"]],
+            [["오전", "날씨 보고 가벼운 야외 활동"], ["오후", "실내 스포츠 체험"], ["저녁", "경기 관람 또는 공연 보기"]]
+          ]
+        }
+      };
+
+      /* ---------- 일정 선택: 인기 도시는 실제 장소표, 그 외 도시는 일반 일정 변주 풀에서 순환 ---------- */
+      var SPOT_NAME = {
+        "제주": "제주", "Jeju": "제주", "부산": "부산", "Busan": "부산",
+        "서울": "서울", "Seoul": "서울", "강릉": "강릉", "Gangneung": "강릉",
+        "도쿄": "도쿄", "Tokyo": "도쿄", "오사카": "오사카", "Osaka": "오사카",
+        "방콕": "방콕", "Bangkok": "방콕", "다낭": "다낭", "Da Nang": "다낭", "Danang": "다낭"
+      };
+      function citySpotKey(place) {
+        if (!place) return null;
+        if (SPOT_NAME[place.name]) return SPOT_NAME[place.name];
+        /* '김해시'처럼 뒤에 시가 붙은 이름도 떼고 대조한다 */
+        var bare = krCityKey(place.name);
+        if (bare && SPOT_NAME[bare]) return SPOT_NAME[bare];
+        for (var k in PRESETS) {
+          var p = PRESETS[k];
+          if (Math.abs(p.latitude - place.latitude) < 0.12 && Math.abs(p.longitude - place.longitude) < 0.12) return k;
+        }
+        return null;
+      }
+      /* 주간용(풀 앞 6곳) 순환: (일차×2 + 슬롯)%6 을 시작점으로, 이미 쓴 장소면 다음 빈 곳으로 건너뜀.
+         서귀포처럼 이웃 도시가 장소 도시로 잘못 잡히지 않게 좌표 허용 오차는 좁게(0.12°) 유지한다 */
+      function pickDaySpot(pool, dayIdx, slot, used) {
+        var base = (dayIdx * 2 + slot) % 6;
+        for (var k = 0; k < 6; k++) {
+          var cand = pool[(base + k) % 6];
+          if (!used[cand]) { used[cand] = 1; return cand; }
+        }
+        return pool[base];
+      }
+      /* 저녁용(풀 마지막 3곳) 순환: 일차%3 을 시작점으로, 이미 쓴 장소면 다음 빈 곳으로 건너뜀.
+         빈 곳이 없으면 null을 돌려줘 다른 풀의 저녁용으로 대체할 수 있게 한다 */
+      function pickEveSpot(pool, dayIdx, used, allowFallback) {
+        var base = dayIdx % 3;
+        for (var k = 0; k < 3; k++) {
+          var cand = pool[6 + (base + k) % 3];
+          if (!used[cand]) { used[cand] = 1; return cand; }
+        }
+        return allowFallback ? pool[6 + base] : null;
+      }
+      /* 인기 도시 일정 선택 — 실외/실내 풀 완전 분리 순환.
+         used는 일정 전체에서 이미 쓴 장소 집합으로, 렌더링이 날짜 순서대로 채워 넣는다.
+         맑은 날(out)은 실외 풀만, 비 오는 날(in)은 실내 풀만 쓴다.
+         혼합(mix) 날은 오전 실외·오후 실내로 섞고 저녁은 일차 짝·홀에 따라 두 풀을 번갈아 쓰며,
+         어느 경우든 이미 쓴 장소는 같은 풀 안에서 다음 빈 곳으로 건너뛰어 중복을 막는다 */
+      function pickActs(place, planType, dayIdx, used) {
+        var key = citySpotKey(place);
+        if (key && CITY_SPOTS[key]) {
+          used = used || {};
+          var out = CITY_SPOTS[key].out, inn = CITY_SPOTS[key].in;
+          var morning, afternoon, evening;
+          if (planType === "out") {
+            morning = pickDaySpot(out, dayIdx, 0, used);
+            afternoon = pickDaySpot(out, dayIdx, 1, used);
+            evening = pickEveSpot(out, dayIdx, used, true);
+          } else if (planType === "in") {
+            morning = pickDaySpot(inn, dayIdx, 0, used);
+            afternoon = pickDaySpot(inn, dayIdx, 1, used);
+            evening = pickEveSpot(inn, dayIdx, used, true);
+          } else {
+            morning = pickDaySpot(out, dayIdx, 0, used);
+            afternoon = pickDaySpot(inn, dayIdx, 1, used);
+            var first = dayIdx % 2 === 0 ? out : inn;
+            var second = dayIdx % 2 === 0 ? inn : out;
+            evening = pickEveSpot(first, dayIdx, used, false) || pickEveSpot(second, dayIdx, used, true);
+          }
+          return [["오전", morning], ["오후", afternoon], ["저녁", evening]];
+        }
+        var sets = [ACTS[theme][planType]].concat(ACTS_ALT[theme][planType] || []);
+        return sets[dayIdx % sets.length];
+      }
+
+function planFor(day) {
         var prob = day.prob == null ? 0 : day.prob;
         var wet = day.info.kind === "wet" || prob >= 50 || day.precip >= 1;
         var maybeWet = prob >= 30 || day.precip >= 0.3;
@@ -593,7 +868,7 @@
       var store = { checks: {}, acts: {} };
       var storeKey = "";
       function tripKeyFor(place, s, e) {
-        return "tripPlanner:v1:" + place.latitude.toFixed(3) + "," + place.longitude.toFixed(3) + ":" + s + ":" + e + ":" + theme;
+        return "tripPlanner:v2:" + place.latitude.toFixed(3) + "," + place.longitude.toFixed(3) + ":" + s + ":" + e + ":" + theme;
       }
       function loadStore(key) {
         storeKey = key; store = { checks: {}, acts: {} };
@@ -605,8 +880,16 @@
           }
         } catch (err) {}
       }
+      var savedTimer = null;
       function saveStore() {
         try { localStorage.setItem(storeKey, JSON.stringify(store)); } catch (err) {}
+        var el = $("saved-note");
+        if (el) {
+          el.textContent = "저장됐어요 — 새로고침해도 이 기기에 그대로 유지됩니다.";
+          el.classList.add("show");
+          clearTimeout(savedTimer);
+          savedTimer = setTimeout(function () { el.classList.remove("show"); }, 4000);
+        }
       }
 
       /* ---------- 모의/참고 데이터 (예보 범위 밖 날짜·API 오류 시) ---------- */
@@ -699,7 +982,7 @@
           banner.classList.add("show");
           $("mock-banner-sub").textContent = apiFailed
             ? "예보 API에 연결하지 못해 전체 일정을 모의 데이터로 만들었어요. 실제 날씨와 다를 수 있으니 참고용으로만 보세요."
-            : "선택한 기간 중 " + mockCount + "일은 예보 제공 범위(오늘부터 15일 뒤까지, 총 16일간)를 벗어나 모의 데이터로 채웠어요. 실제 예보가 나오면 다시 확인해 주세요.";
+            : "선택한 기간 중 " + mockCount + "일은 실제 예보 제공 범위(오늘부터 14일 뒤까지)를 벗어나 모의 데이터로 채웠어요. 실제 예보가 나오면 다시 확인해 주세요.";
           if (retryBtnEl) retryBtnEl.style.display = apiFailed ? "inline-block" : "none";
         } else {
           banner.classList.remove("show");
@@ -722,12 +1005,20 @@
           (mockCount ? '<span class="ov-pill">모의 데이터 <b>' + mockCount + "일</b> 포함</span>" : "");
 
         var list = $("day-list"); list.innerHTML = "";
+        var isSpotCity = !!citySpotKey(place);
+        /* 일정 전체에서 이미 쓴 장소 — 날짜 순서대로 채워 혼합 날씨 일정에서도 중복이 없게 한다.
+           직접 수정해 저장된 일정의 장소도 쓴 것으로 쳐서 뒤 날짜 추천이 피해 가게 한다 */
+        var usedSpots = {};
         days.forEach(function (day, idx) {
           var plan = planFor(day);
           var savedActs = store.acts[day.date];
-          var acts = (savedActs && savedActs.length)
-            ? savedActs.map(function (a) { return [a[0], a[1]]; })
-            : ACTS[theme][plan.type].map(function (a) { return [a[0], a[1]]; });
+          var acts;
+          if (savedActs && savedActs.length) {
+            acts = savedActs.map(function (a) { return [a[0], a[1]]; });
+            if (isSpotCity) acts.forEach(function (a) { if (a[1]) usedSpots[a[1]] = 1; });
+          } else {
+            acts = pickActs(place, plan.type, idx, usedSpots).map(function (a) { return [a[0], a[1]]; });
+          }
           var card = document.createElement("article");
           card.className = "day-card";
           card.innerHTML =
@@ -743,43 +1034,83 @@
               "<span>예상 강수량 " + (day.precip == null ? "—" : day.precip.toFixed(1) + "mm") + "</span>" +
               "<span>최대 풍속 " + (day.wind == null ? "—" : Math.round(day.wind) + "km/h") + "</span>" +
             "</div>" +
-            '<span class="plan-badge ' + plan.cls + '">' + plan.badge + "</span>";
-          /* 일정은 직접 고치고, 추가하고, 지울 수 있다 — 수정 내용은 자동 저장 */
+            '<span class="plan-badge ' + plan.cls + '">' + plan.badge + "</span>" +
+            (isSpotCity ? "" : '<span class="gen-tag">일반 추천</span>');
+          /* 일정은 직접 고치고, 순서를 바꾸고, 추가·삭제할 수 있다 — 수정 내용은 자동 저장.
+             긴 장소명은 자르지 않고 자연 줄바꿈으로 보여 준다 */
           var ul = document.createElement("ul");
           ul.className = "day-acts";
           function persistActs() { store.acts[day.date] = acts; saveStore(); }
-          function addActRow(a) {
+          function fitArea(ta) { ta.style.height = "auto"; ta.style.height = ta.scrollHeight + "px"; }
+          function focusRow(i) {
+            var tas = ul.querySelectorAll(".act-input");
+            if (tas[i]) tas[i].focus();
+          }
+          function buildActRow(a, i) {
             var li = document.createElement("li");
             var slot = document.createElement("span");
             slot.className = "slot"; slot.textContent = a[0];
-            var inp = document.createElement("input");
-            inp.type = "text"; inp.className = "act-input"; inp.value = a[1];
-            inp.title = a[1];
+            var inp = document.createElement("textarea");
+            inp.className = "act-input"; inp.rows = 1; inp.value = a[1];
             inp.setAttribute("aria-label", fmtDate(day.date) + " " + a[0] + " 일정 (직접 수정 가능)");
-            inp.addEventListener("input", function () { a[1] = inp.value; inp.title = inp.value; persistActs(); });
+            inp.addEventListener("input", function () { a[1] = inp.value; fitArea(inp); persistActs(); });
+            var up = document.createElement("button");
+            up.type = "button"; up.className = "act-move"; up.textContent = "↑";
+            up.title = "위로 이동"; up.setAttribute("aria-label", "일정 위로 이동");
+            if (i === 0) up.disabled = true;
+            up.addEventListener("click", function () {
+              if (i <= 0) return;
+              var t = acts[i - 1]; acts[i - 1] = acts[i]; acts[i] = t;
+              persistActs(); renderActRows(); focusRow(i - 1);
+            });
+            var down = document.createElement("button");
+            down.type = "button"; down.className = "act-move"; down.textContent = "↓";
+            down.title = "아래로 이동"; down.setAttribute("aria-label", "일정 아래로 이동");
+            if (i === acts.length - 1) down.disabled = true;
+            down.addEventListener("click", function () {
+              if (i >= acts.length - 1) return;
+              var t = acts[i + 1]; acts[i + 1] = acts[i]; acts[i] = t;
+              persistActs(); renderActRows(); focusRow(i + 1);
+            });
             var del = document.createElement("button");
             del.type = "button"; del.className = "act-del"; del.textContent = "×";
             del.title = "이 일정 삭제"; del.setAttribute("aria-label", "이 일정 삭제");
             del.addEventListener("click", function () {
-              var i = acts.indexOf(a);
-              if (i >= 0) acts.splice(i, 1);
-              li.remove(); persistActs();
+              acts.splice(i, 1);
+              persistActs(); renderActRows();
             });
-            li.appendChild(slot); li.appendChild(inp); li.appendChild(del);
-            ul.appendChild(li);
+            li.appendChild(slot); li.appendChild(inp); li.appendChild(up); li.appendChild(down); li.appendChild(del);
+            return li;
           }
-          acts.forEach(addActRow);
+          function renderActRows() {
+            ul.innerHTML = "";
+            acts.forEach(function (a, i) { ul.appendChild(buildActRow(a, i)); });
+            ul.querySelectorAll(".act-input").forEach(fitArea);
+          }
+          renderActRows();
           card.appendChild(ul);
           var addBtn = document.createElement("button");
           addBtn.type = "button"; addBtn.className = "add-act"; addBtn.textContent = "+ 일정 추가";
           addBtn.addEventListener("click", function () {
-            var na = ["메모", ""];
-            acts.push(na); addActRow(na); persistActs();
+            acts.push(["메모", ""]);
+            persistActs(); renderActRows();
             var inputs = ul.querySelectorAll(".act-input");
             var lastInp = inputs[inputs.length - 1];
             if (lastInp) lastInp.focus();
           });
           card.appendChild(addBtn);
+          /* 수정·순서 변경이 꼬였을 때 그 날짜만 추천 일정으로 되돌린다 (저장된 수정 내용도 함께 초기화) */
+          var resetBtn = document.createElement("button");
+          resetBtn.type = "button"; resetBtn.className = "add-act reset-act"; resetBtn.textContent = "추천 일정으로 되돌리기";
+          resetBtn.addEventListener("click", function () {
+            delete store.acts[day.date];
+            saveStore();
+            /* 이 날짜가 차지했던 장소를 풀어 주고, 나머지 날짜가 쓰는 장소는 피해서 다시 뽑는다 */
+            acts.forEach(function (a) { delete usedSpots[a[1]]; });
+            acts = pickActs(place, plan.type, idx, usedSpots).map(function (a) { return [a[0], a[1]]; });
+            renderActRows();
+          });
+          card.appendChild(resetBtn);
           var tip = document.createElement("p");
           tip.className = "day-tip"; tip.textContent = dayTip(day, plan);
           card.appendChild(tip);
@@ -809,7 +1140,7 @@
           div.appendChild(ul); packWrap.appendChild(div);
         });
         updatePackCount();
-        $("src-note").innerHTML = '날씨 데이터: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> 실시간 예보 API (무료, 열쇠 불필요). 예보는 바뀔 수 있으니 출발 전날 한 번 더 확인하세요. 추천 일정은 날씨 유형에 맞춘 일반 제안으로, 예약·결제 기능은 제공하지 않습니다.';
+        $("src-note").innerHTML = '날씨 데이터: <a href="https://open-meteo.com" target="_blank" rel="noopener">Open-Meteo</a> 실시간 예보 API (무료, 열쇠 불필요). 예보는 바뀔 수 있으니 출발 전날 한 번 더 확인하세요. 추천 일정은 인기 도시는 실제 명소 이름으로, 그 외 도시는 날씨 유형에 맞춘 일반 제안으로 만들며, 예약·결제 기능은 제공하지 않습니다.';
         $("results").classList.add("show");
         if (!suppressNextScroll) {
           $("results").scrollIntoView({ behavior: "smooth", block: "start" });
@@ -875,35 +1206,34 @@
           btn.disabled = true; btn.textContent = "예보 불러오는 중…";
           $("loading").classList.add("show");
           loadStore(tripKeyFor(place, start, end));
-          // Open-Meteo 예보는 오늘부터 16일까지만 제공 → 범위 안은 실제 예보, 범위 밖은 모의 데이터로 채운다
+          // 예보는 forecast_days=16으로 16일치를 한 번에 받아 선택 기간으로 잘라 쓴다.
+          // (start_date/end_date를 직접 넘기면 UTC 날짜 경계에서 400 오류가 나 전체가 모의 데이터로 떨어지는 경우가 있다)
+          // 실제 예보로 채우는 마지막 날은 오늘+14일로 잡아 말일 값이 비는 경우를 막는다.
           var todayISO = toISODate(new Date());
-          var maxD = new Date(); maxD.setDate(maxD.getDate() + 15);
+          var maxD = new Date(); maxD.setDate(maxD.getDate() + 14);
           var maxISO = toISODate(maxD);
-          var realStart = start < todayISO ? todayISO : start;
-          var realEnd = end > maxISO ? maxISO : end;
-          function finish(realDays, apiFailed) {
-            var byDate = {};
-            realDays.forEach(function (d) { byDate[d.date] = d; });
+          function finish(byDate, apiFailed) {
             var days = [];
             var cur = new Date(start + "T00:00:00"), last = new Date(end + "T00:00:00");
             while (cur <= last) {
               var iso = toISODate(cur);
-              days.push(byDate[iso] || mockDay(place, iso));
+              var real = (iso >= todayISO && iso <= maxISO) ? byDate[iso] : null;
+              days.push(real || mockDay(place, iso));
               cur.setDate(cur.getDate() + 1);
             }
             render(place, days, apiFailed);
             $("loading").classList.remove("show");
             btn.disabled = false; btn.textContent = "예보 불러와서 일정·짐 짜기";
           }
-          if (realEnd < realStart) { finish([], false); return; }
           var url = "https://api.open-meteo.com/v1/forecast?latitude=" + place.latitude + "&longitude=" + place.longitude +
             "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max" +
-            "&timezone=auto&start_date=" + realStart + "&end_date=" + realEnd;
+            "&timezone=auto&forecast_days=16";
           fetch(url).then(function (r) { if (!r.ok) throw new Error("fc " + r.status); return r.json(); })
             .then(function (j) {
               var d = j.daily;
-              var realDays = d.time.map(function (t, i) {
-                return {
+              var byDate = {};
+              d.time.forEach(function (t, i) {
+                byDate[t] = {
                   date: t, code: d.weather_code[i], info: codeInfo(d.weather_code[i]),
                   tmax: d.temperature_2m_max[i], tmin: d.temperature_2m_min[i],
                   precip: d.precipitation_sum[i],
@@ -911,18 +1241,27 @@
                   wind: d.wind_speed_10m_max[i], mock: false
                 };
               });
-              finish(realDays, false);
+              finish(byDate, false);
             })
-            .catch(function () { finish([], true); });
+            .catch(function () { finish({}, true); });
         }
 
         if (selectedPlace) { run(selectedPlace); return; }
         var q = cityInput.value.trim();
         if (!q) { showError("여행 도시를 입력하고 목록에서 선택해 주세요."); return; }
+        /* 국내 좌표표에 있는 도시명은 지오코딩 없이 그 좌표로 바로 예보를 조회한다 */
+        var krPlace = krCityPlace(q);
+        if (krPlace) { setPlace(krPlace); run(krPlace); return; }
         btn.disabled = true;
         searchCities(q).then(function (res) {
           btn.disabled = false;
-          if (!res.length) { showError("'" + q + "' 도시를 찾지 못했습니다. 철자를 확인하거나 목록에서 골라 주세요."); return; }
+          if (!res.length) { showError(cityNotFoundMsg(q)); return; }
+          if (res.length > 1) {
+            /* 동명이인 도시가 있을 수 있어 첫 결과를 자동으로 쓰지 않고, 시·도가 표시된 목록에서 고르게 한다 */
+            renderSuggestions(res);
+            showError("'" + q + "'(으)로 여러 도시가 검색됐어요. 목록에서 시·도를 확인하고 여행지를 골라 주세요.");
+            return;
+          }
           setPlace(res[0]); run(res[0]);
         }).catch(function () {
           btn.disabled = false;
