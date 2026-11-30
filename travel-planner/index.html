@@ -389,6 +389,7 @@
         <div class="pack-progress" aria-hidden="true"><div id="pack-bar"></div></div>
         <div id="pack-list"></div>
         <div class="pack-actions">
+          <button type="button" class="ghost-btn" id="copy-plan-btn">일정 복사하기</button>
           <button type="button" class="ghost-btn" id="copy-btn">체크리스트 복사하기</button>
           <span class="copy-note" id="copy-note"></span>
         </div>
@@ -847,11 +848,26 @@
          맑은 날(out)은 실외 풀만, 비 오는 날(in)은 실내 풀만 쓴다.
          혼합(mix) 날은 오전 실외·오후 실내로 섞고 저녁은 일차 짝·홀에 따라 두 풀을 번갈아 쓰며,
          어느 경우든 이미 쓴 장소는 같은 풀 안에서 다음 빈 곳으로 건너뛰어 중복을 막는다 */
+      var THEME_RE = {
+        food: /시장|먹거리|야시장|카페|요코초|푸드|티뮤지엄|상점가|거리/,
+        rest: /공원|해변|해수욕장|산책|정원|숲|휴양림|호수|미술관|카페/,
+        activity: /전망|스카이|크루즈|타워|대관람차|아쿠아|오션|플래닛|탐방|오름|트레킹/
+      };
+      function themePool(pool, th) {
+        var re = THEME_RE[th];
+        if (!re) return pool;
+        function sortSlice(arr) {
+          var hit = [], rest = [];
+          for (var i = 0; i < arr.length; i++) (re.test(arr[i]) ? hit : rest).push(arr[i]);
+          return hit.concat(rest);
+        }
+        return sortSlice(pool.slice(0, 6)).concat(sortSlice(pool.slice(6)));
+      }
       function pickActs(place, planType, dayIdx, used) {
         var key = citySpotKey(place);
         if (key && CITY_SPOTS[key]) {
           used = used || {};
-          var out = CITY_SPOTS[key].out, inn = CITY_SPOTS[key].in;
+          var out = themePool(CITY_SPOTS[key].out, theme), inn = themePool(CITY_SPOTS[key].in, theme);
           var morning, afternoon, evening;
           if (planType === "out") {
             morning = pickDaySpot(out, dayIdx, 0, used);
@@ -1003,8 +1019,12 @@ function planFor(day) {
         return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + WD[d.getDay()] + ")";
       }
       var currentPacking = [];
+      var currentPlace = null;
+      var currentDays = [];
 
       function render(place, days, apiFailed) {
+        currentPlace = place;
+        currentDays = days;
         var mockCount = days.filter(function (d) { return d.mock; }).length;
         var banner = $("mock-banner");
         var retryBtnEl = $("retry-btn");
@@ -1194,6 +1214,22 @@ function planFor(day) {
       }
 
       /* ---------- 복사 ---------- */
+      $("copy-plan-btn").addEventListener("click", function () {
+        if (!currentPlace || !currentDays.length) return;
+        var lines = ["[" + placeLabel(currentPlace) + " " + currentDays.length + "일 일정]"];
+        currentDays.forEach(function (d, idx) {
+          var plan = planFor(d);
+          lines.push((idx + 1) + "일차 · " + fmtDate(d.date) + " (" + d.info.label + " " + Math.round(d.tmin) + "°~" + Math.round(d.tmax) + "° · " + plan.badge + ")");
+          var acts = store.acts[d.date] || [];
+          acts.forEach(function (a) { lines.push("- " + a[0] + ": " + a[1]); });
+        });
+        var text = lines.join("\n");
+        function done() { $("copy-note").textContent = "일정이 복사됐습니다. 카톡·메모 앱에 붙여넣어 쓰세요."; }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(done).catch(function () { fallbackCopy(text); done(); });
+        } else { fallbackCopy(text); done(); }
+      });
+
       $("copy-btn").addEventListener("click", function () {
         var lines = ["[날씨 맞춤 짐 체크리스트]"];
         currentPacking.forEach(function (g) {
